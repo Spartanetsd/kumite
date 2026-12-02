@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0a0606">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KUMITE 88">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="KUMITE ’88 — Way of the Warrior. Retro arcade karate tournament. Works offline.">
+<title>KUMITE ’88 — Way of the Warrior</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="room">
+    <div id="glowfloor"></div>
+    <div id="cab">
+      <div class="marquee"><div class="mq-in"><b>KUMITE</b><i>’88</i></div><div class="mq-sub">WAY OF THE WARRIOR</div></div>
+      <div class="cabface">
+        <canvas class="side" id="sideL" width="40" height="96"></canvas>
+        <div id="hole"><div id="screenWrap"><canvas id="screen"></canvas><div id="scan"></div><div id="vig"></div></div></div>
+        <canvas class="side" id="sideR" width="40" height="96"></canvas>
+      </div>
+      <div class="cpanel">
+        <div class="pl"><div class="stick"><i></i></div><div class="stick"><i></i></div></div>
+        <div class="mid"><div class="coin"><span>1 COIN</span><span>1 PLAY</span></div><button id="startBtn" type="button">START</button></div>
+        <div class="pl"><div class="stick"><i></i></div><div class="stick"><i></i></div></div>
+      </div>
+    </div>
+  </div>
+  <div id="touch"></div>
+  <div id="ui"></div>
+  <div id="toasts"></div>
+  <div id="rotate"><div class="ph"></div><p id="rotateTxt">Turn your phone sideways</p></div>
+  <noscript><p style="color:#fff;padding:20px">KUMITE ’88 needs JavaScript.</p></noscript>
+</div>
+<script src="lang.js"></script>
+<script src="storage.js"></script>
+<script src="sprites.js"></script>
+<script src="physics.js"></script>
+<script src="combat.js"></script>
+<script src="fighters.js"></script>
+<script src="ai.js"></script>
+<script src="match.js"></script>
+<script src="renderer.js"></script>
+<script src="arenas.js"></script>
+<script src="audio.js"></script>
+<script src="controls.js"></script>
+<script src="ui.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
