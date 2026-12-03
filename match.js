@@ -21,7 +21,7 @@
       this.classic = !!o.classic;
       this.f = [];
       const mk = (pd, i) => {
-        const f = new C.Fighter(pd.def, i, this.rules, this.classic);
+        const f = new C.Fighter(pd.def, i, this.rules, this.classic, o.look);
         if (pd.hp !== undefined) f.hp = Math.max(1, Math.round(pd.hp * f.hpMax));
         return f;
       };
@@ -56,7 +56,7 @@
 
     step(inputs) {
       this.frame++;
-      if (this.banner) { this.banner.t++; if (this.banner.t > 80) this.banner = null; }
+      if (this.banner) { this.banner.t++; if (this.banner.t > (this.banner.word === 'ko' ? 140 : 80)) this.banner = null; }
       if (this.shake > 0) this.shake--;
       if (this.judge.t > 0 && --this.judge.t === 0) { this.judge.ref = 0; this.judge.w = 0; this.judge.r = 0; }
       if (this.zoom) { this.zoom.t++; }
@@ -137,14 +137,14 @@
         const willWin = this.points[h.att.order] + value >= this.rules.toWin || this.encho;
         this.state = 'point'; this.st = 0;
         this.slow = willWin ? 70 : 24; this.slowRate = willWin ? 0.25 : 0.5;
-        if (willWin) this.zoom = { x: h.x, y: h.y, t: 0 };
+        if (willWin) { this.zoom = { x: h.x, y: h.y, t: 0 }; this.emit('final', { x: h.x, y: h.y }); }
         return;
       }
       if (this.rules.health) {
         const ko = hits.find(h => h.ko);
         if (ko) {
           this.slow = 80; this.slowRate = 0.25; this.zoom = { x: ko.x, y: ko.y, t: 0 };
-          this.emit('ko', { winner: ko.att.order, move: ko.move.id });
+          this.emit('ko', { winner: ko.att.order, move: ko.move.id, x: ko.x, y: ko.y });
           this.finish(ko.att.order, 'ko');
         }
       }

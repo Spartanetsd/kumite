@@ -27,9 +27,9 @@
 
   /* ---------------- Fighter ---------------- */
   class Fighter {
-    constructor(def, order, rules, classic) {
+    constructor(def, order, rules, classic, lookOpts) {
       this.def = def; this.order = order; this.rules = rules;
-      this.set = new S.SpriteSet(def.look, classic);
+      this.set = new S.SpriteSet(def.look, classic, lookOpts);
       this.b = this.set.b;
       this.hw = def.look.build === 'heavy' ? 14.5 : def.look.build === 'light' ? 12 : 13;
       this.hpMax = Math.round(100 * (def.vit || 1)); this.stMax = Math.round(100 * (def.sta || 1));

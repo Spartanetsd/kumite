@@ -104,6 +104,7 @@
 
   // 1. Blue dojo — the arcade-cabinet look
   A.dojo = {
+    hd: { hz: 86, jy: 96, refl: 0.12, rim: '#eef2ff', amb: '#2030a0', ambK: 0.07, haze: 'rgba(8,12,48,0.28)', grade: ['rgba(70,90,220,0.55)', 'rgba(255,170,90,0.4)'], vig: 0.55, sil: 'rgba(8,10,30,0.58)', light: { dx: 0.35 }, weather: 'motes', lights: [{ x: -110, y: 6, r: 80, c: '255,236,200', a: 0.2 }, { x: 0, y: -4, r: 120, c: '255,240,210', a: 0.24 }, { x: 110, y: 6, r: 80, c: '255,236,200', a: 0.2 }, { pool: 1, x: 0, y: 156, r: 160, c: '255,245,225', a: 0.2 }] },
     music: 'fight', amb: 'dojo', mat: '#2a3ec8',
     build(c, W, hi) {
       const cx = W / 2;
@@ -133,12 +134,13 @@
       rect(c, cx - 43, GROUND + 3, 3, 1, '#ffffff'); rect(c, cx + 41, GROUND + 3, 3, 1, '#d02020');
     },
     init(W) { this.J = makeJudges(true); this.crowd = makeCrowd(['#f0f0ea', '#f0f0ea', '#e8e8f0'], Math.ceil(W / 28) + 2, 'back', 5); this.crowd2 = makeCrowd(['#f0f0ea', '#ececf4'], Math.ceil(W / 28) + 2, 'back', 9); },
-    back(c, m, t, W) { drawJudges(c, this.J, m, 96); },
-    front(c, m, t, W, ex) { drawCrowd(c, this.crowd2, -4, 168, 28, ex, t, false); drawCrowd(c, this.crowd, 10, 184, 28, ex, t, false); }
+    back(c, m, t, W, noJ) { if (!noJ) drawJudges(c, this.J, m, 96); },
+    front(c, m, t, W, ex, part) { drawCrowd(c, this.crowd2, -4, 168, 28, ex, t, false); drawCrowd(c, this.crowd, 10, 184, 28, ex, t, false); }
   };
 
   // 2. Japanese garden
   A.garden = {
+    hd: { hz: 88, jy: 98, refl: 0, rim: '#fff0d0', amb: '#ffb070', ambK: 0.06, haze: 'rgba(255,220,180,0.16)', grade: ['rgba(120,180,255,0.4)', 'rgba(255,190,120,0.4)'], vig: 0.42, sil: 'rgba(20,24,30,0.5)', light: { dx: 0.6 }, weather: 'leaves', lights: [{ x: -240, y: -30, r: 240, c: '255,220,160', a: 0.3 }, { pool: 1, x: -40, y: 160, r: 180, c: '255,230,190', a: 0.14 }], rays: [{ x: -270, w: 70, skew: 170, a: 0.11, c: '255,230,180' }, { x: -180, w: 40, skew: 160, a: 0.08, c: '255,230,180' }, { x: -110, w: 26, skew: 150, a: 0.06, c: '255,230,180' }] },
     music: 'fight2', amb: 'garden', mat: '#b8b0a0',
     build(c, W, hi) {
       const cx = W / 2;
@@ -165,9 +167,10 @@
       if (hi) { poly(c, [[W - 60, 216], [W - 40, 196], [W, 192], [W, 216]], '#3a6a8a'); rect(c, W - 30, 202, 6, 2, '#e86a2a'); }
     },
     init(W) { this.J = makeJudges(true); this.crowd = makeCrowd(['#3a4a8a', '#8a2a4a', '#2a5a4a', '#6a4a2a', '#f0f0ea'], Math.ceil(W / 40) + 1, 'back', 17); this.leaves = []; },
-    back(c, m, t, W) { drawJudges(c, this.J, m, 98); },
-    front(c, m, t, W, ex) {
+    back(c, m, t, W, noJ) { if (!noJ) drawJudges(c, this.J, m, 98); },
+    front(c, m, t, W, ex, part) {
       drawCrowd(c, this.crowd, 6, 186, 40, ex, t, false);
+      if (part === 'crowd') return;
       if (this.leaves.length < 14 && Math.random() < 0.05) this.leaves.push({ x: Math.random() * W, y: -4, vx: 0.2 + Math.random() * 0.4, ph: Math.random() * 6, c: Math.random() < 0.5 ? '#d83a24' : '#f07a30' });
       for (let i = this.leaves.length - 1; i >= 0; i--) { const l = this.leaves[i]; l.y += 0.35; l.x += l.vx + Math.sin(t * 0.05 + l.ph) * 0.4; rect(c, l.x, l.y, 2, 1, l.c); rect(c, l.x + 1, l.y + 1, 1, 1, l.c); if (l.y > 216) this.leaves.splice(i, 1); }
     }
@@ -175,6 +178,7 @@
 
   // 3. Mountain monastery
   A.temple = {
+    hd: { hz: 88, jy: 98, refl: 0.05, rim: '#eef4ff', amb: '#8aa0c8', ambK: 0.08, haze: 'rgba(220,230,245,0.28)', grade: ['rgba(150,190,255,0.4)', 'rgba(200,170,140,0.3)'], vig: 0.45, sil: 'rgba(30,20,16,0.5)', light: { dx: -0.3 }, weather: 'mist', lights: [{ x: 0, y: -40, r: 260, c: '235,242,255', a: 0.2 }, { x: 124, y: 46, r: 30, c: '255,210,140', a: 0.16 }], rays: [{ x: -70, w: 60, skew: -40, a: 0.09, c: '230,240,255' }, { x: 50, w: 40, skew: -40, a: 0.07, c: '230,240,255' }] },
     music: 'fight2', amb: 'temple', mat: '#8a8478',
     build(c, W, hi) {
       const cx = W / 2;
@@ -196,19 +200,20 @@
       if (hi) for (let y = 96, r = 0; y < 216; y += 12 + r * 2, r++) { rect(c, 0, y, W, 1, '#6a665c'); for (let x = (r % 2) * 18; x < W; x += 36 + r * 4) rect(c, x, y - 11 - r * 2, 1, 12 + r * 2, '#6a665c'); }
     },
     init(W) { this.J = makeJudges(true); this.crowd = makeCrowd(['#e07a1a', '#d06a10', '#c85a10'], Math.ceil(W / 30) + 2, 'monk', 23); this.mist = [0, 140, 300]; },
-    back(c, m, t, W) {
+    back(c, m, t, W, noJ) {
       // prayer flags
       const cols = ['#2a6ad8', '#f0f0f0', '#d82a2a', '#2aa84a', '#f0c820'];
       for (let i = 0; i < W / 12; i++) { const x = i * 12 + 4, y = 34 + Math.round(Math.sin(i * 0.5) * 3), fl = Math.round(Math.sin(t * 0.08 + i) * 1.5); rect(c, x, y, 7, 6 + fl, cols[i % 5]); }
       rect(c, 0, 33, W, 1, '#3a3030');
       for (let i = 0; i < 3; i++) { const x = ((this.mist[i] + t * (0.12 + i * 0.05)) % (W + 200)) - 160; c.fillStyle = 'rgba(240,244,250,0.18)'; for (let k = 0; k < 6; k++) c.fillRect(Math.round(x + k * 6), 62 + i * 6 + (k & 1), 120 - k * 10, 3); }
-      drawJudges(c, this.J, m, 98);
+      if (!noJ) drawJudges(c, this.J, m, 98);
     },
-    front(c, m, t, W, ex) { drawCrowd(c, this.crowd, -6, 174, 30, ex, t, true); }
+    front(c, m, t, W, ex, part) { drawCrowd(c, this.crowd, -6, 174, 30, ex, t, true); }
   };
 
   // 4. Night Hong Kong rooftop, 1980s
   A.hk = {
+    hd: { hz: 95, jy: 100, refl: 0.34, ripple: 1, rim: '#ff9ad8', amb: '#3a1860', ambK: 0.18, haze: 'rgba(30,10,60,0.18)', grade: ['rgba(140,40,220,0.5)', 'rgba(20,200,220,0.35)'], vig: 0.62, sil: 'rgba(6,4,14,0.66)', light: { dx: -0.2 }, weather: 'rain', lights: [{ x: -132, y: 28, r: 74, c: '255,58,138', a: 0.36, f: 1 }, { x: -42, y: 18, r: 62, c: '64,240,255', a: 0.3, f: 1 }, { x: 108, y: 24, r: 68, c: '255,90,42', a: 0.32, f: 1 }, { x: 48, y: 50, r: 50, c: '240,240,64', a: 0.24, f: 1 }, { pool: 1, x: -70, y: 162, r: 150, c: '255,60,160', a: 0.16 }, { pool: 1, x: 80, y: 162, r: 150, c: '60,220,255', a: 0.14 }] },
     music: 'night', amb: 'rain', mat: '#3a3448',
     build(c, W, hi) {
       const cx = W / 2;
@@ -230,12 +235,13 @@
       rect(c, W - 40, 40, 30, 42, '#3a2a2a'); rect(c, W - 42, 38, 34, 4, '#4a3a38'); rect(c, W - 36, 82, 2, 6, '#2a1a1a'); rect(c, W - 16, 82, 2, 6, '#2a1a1a');
     },
     init(W) { this.J = makeJudges(false); this.crowd = makeCrowd(['#3a3a4a', '#6a2a2a', '#2a3a5a', '#5a5a3a', '#4a2a4a'], Math.ceil(W / 22) + 2, 'stand', 41); this.front = this.front; this.drops = []; this.flick = 0; },
-    back(c, m, t, W) {
+    back(c, m, t, W, noJ) {
       drawCrowd(c, this.crowd, -8, 60, 22, Math.max(0.2, this.ex || 0), t, false);
-      drawJudges(c, this.J, m, 100);
+      if (!noJ) drawJudges(c, this.J, m, 100);
     },
-    front(c, m, t, W, ex) {
+    front(c, m, t, W, ex, part) {
       this.ex = ex;
+      if (part === 'crowd') return;
       for (let i = 0; i < 3; i++) this.drops.push({ x: Math.random() * (W + 40), y: -6 });
       c.fillStyle = 'rgba(170,190,255,0.55)';
       for (let i = this.drops.length - 1; i >= 0; i--) { const d = this.drops[i]; d.y += 6; d.x -= 1.5; c.fillRect(Math.round(d.x), Math.round(d.y), 1, 4); if (d.y > 216) { this.drops.splice(i, 1); } }
@@ -245,6 +251,7 @@
 
   // 5. Underground Kumite pit
   A.pit = {
+    hd: { hz: 88, jy: 104, refl: 0, rim: '#ffd8a0', amb: '#3a2010', ambK: 0.12, haze: 'rgba(30,18,10,0.32)', grade: ['rgba(255,150,60,0.3)', 'rgba(60,20,10,0.45)'], vig: 0.72, sil: 'rgba(8,5,3,0.72)', light: { dx: 0 }, weather: 'smoke', lights: [{ x: -150, y: 34, r: 76, c: '255,200,120', a: 0.32, sw: 1 }, { x: -50, y: 34, r: 76, c: '255,200,120', a: 0.32, sw: 1 }, { x: 50, y: 34, r: 76, c: '255,200,120', a: 0.32, sw: 1 }, { x: 150, y: 34, r: 76, c: '255,200,120', a: 0.32, sw: 1 }, { pool: 1, x: 0, y: 158, r: 180, c: '255,220,160', a: 0.24 }] },
     music: 'kumite', amb: 'crowd', mat: '#8a6a48',
     build(c, W, hi) {
       const cx = W / 2;
@@ -263,23 +270,25 @@
       const gx = cx - 176; rect(c, gx, 50, 2, 40, '#2a1a10'); rect(c, gx + 22, 50, 2, 40, '#2a1a10'); rect(c, gx, 50, 24, 2, '#2a1a10'); circ(c, gx + 12, 66, 9, '#b08a30'); circ(c, gx + 12, 66, 6, '#d8b048'); circ(c, gx + 12, 66, 2, '#8a6a20');
     },
     init(W) { this.crowd = makeCrowd(['#4a3a2a', '#2a2a3a', '#6a2a1a', '#3a4a2a', '#5a5a5a'], Math.ceil(W / 18) + 2, 'stand', 61); this.crowd2 = makeCrowd(['#3a2a20', '#20202a', '#4a1a10'], Math.ceil(W / 18) + 2, 'stand', 63); this.front2 = makeCrowd(['#2a2020', '#30303a', '#3a2a1a'], Math.ceil(W / 24) + 2, 'back', 67); this.J = makeJudges(false); },
-    back(c, m, t, W) {
+    back(c, m, t, W, noJ) {
       const ex = Math.max(0.3, this.ex || 0);
       drawCrowd(c, this.crowd2, -6, 12, 18, ex, t + 30, false);
       drawCrowd(c, this.crowd, 2, 48, 18, ex, t, false);
-      drawJudges(c, this.J, m, 104);
+      if (!noJ) drawJudges(c, this.J, m, 104);
       // swinging bulbs
       for (let i = 0; i < 4; i++) { const x = Rn().cx - 150 + i * 100, sw = Math.sin(t * 0.03 + i) * 4; rect(c, x, 0, 1, 30, '#1a1010'); c.fillStyle = 'rgba(255,210,120,0.10)'; circ(c, x + sw, 34, 14, 'rgba(255,210,120,0.07)'); rect(c, x - 2 + sw, 30, 5, 5, '#ffe8a0'); }
     },
-    front(c, m, t, W, ex) {
+    front(c, m, t, W, ex, part) {
       this.ex = ex;
       drawCrowd(c, this.front2, -10, 182, 24, ex, t, false);
+      if (part === 'crowd') return;
       c.fillStyle = 'rgba(200,180,160,0.05)'; for (let i = 0; i < 4; i++) c.fillRect(0, 96 + i * 18 + Math.round(Math.sin(t * 0.01 + i) * 4), W, 8);
     }
   };
 
   // 6. Wooden dojo at dawn
   A.dawn = {
+    hd: { hz: 86, jy: 96, refl: 0.13, rim: '#ffc890', amb: '#8a4018', ambK: 0.1, haze: 'rgba(255,170,110,0.12)', grade: ['rgba(255,150,120,0.4)', 'rgba(255,200,120,0.35)'], vig: 0.45, sil: 'rgba(30,14,6,0.55)', light: { dx: -0.5 }, weather: 'motes', lights: [{ x: -161, y: 42, r: 64, c: '255,190,140', a: 0.26 }, { x: -57, y: 42, r: 64, c: '255,190,140', a: 0.26 }, { x: 87, y: 42, r: 64, c: '255,190,140', a: 0.26 }, { pool: 1, x: 0, y: 160, r: 170, c: '255,200,150', a: 0.14 }], rays: [{ x: -175, w: 50, skew: 110, a: 0.11, c: '255,200,150' }, { x: -70, w: 50, skew: 110, a: 0.1, c: '255,200,150' }, { x: 75, w: 50, skew: 110, a: 0.1, c: '255,200,150' }] },
     music: 'dawn', amb: 'birds', mat: '#a06a3a',
     build(c, W, hi) {
       const cx = W / 2;
@@ -302,18 +311,19 @@
       const rx = cx + 150; rect(c, rx, 30, 24, 2, '#3a2010'); rect(c, rx, 60, 24, 2, '#3a2010'); for (let i = 0; i < 4; i++) rect(c, rx + 3 + i * 6, 22, 2, 64, '#c89a5a');
     },
     init(W) { this.J = makeJudges(true); this.crowd = makeCrowd(['#f0f0ea', '#f0f0ea', '#2a2a40'], Math.ceil(W / 46) + 1, 'back', 29); this.motes = []; for (let i = 0; i < 40; i++) this.motes.push({ x: Math.random() * W, y: 10 + Math.random() * 140, v: Math.random() * 0.1 + 0.03 }); },
-    back(c, m, t, W) {
+    back(c, m, t, W, noJ) {
       c.fillStyle = 'rgba(255,200,150,0.07)';
       for (let i = 0; i < 3; i++) { const x0 = Rn().cx - 170 + i * 120; poly(c, [[x0, 14], [x0 + 50, 14], [x0 + 130, 200], [x0 + 70, 200]], 'rgba(255,200,150,0.06)'); }
       c.fillStyle = 'rgba(255,230,190,0.7)';
       for (const p of this.motes) { p.y -= p.v; p.x += Math.sin(t * 0.01 + p.y) * 0.1; if (p.y < 4) p.y = 150; if (((t >> 2) + p.x) % 7 > 1) c.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
-      drawJudges(c, this.J, m, 96);
+      if (!noJ) drawJudges(c, this.J, m, 96);
     },
-    front(c, m, t, W, ex) { drawCrowd(c, this.crowd, 20, 186, 46, ex, t, false); }
+    front(c, m, t, W, ex, part) { drawCrowd(c, this.crowd, 20, 186, 46, ex, t, false); }
   };
 
   // 7. Final tournament arena
   A.final = {
+    hd: { hz: 92, jy: 98, refl: 0.26, rim: '#ffe2a0', amb: '#3a0810', ambK: 0.1, haze: 'rgba(20,4,10,0.25)', grade: ['rgba(255,180,80,0.3)', 'rgba(140,0,30,0.4)'], vig: 0.62, sil: 'rgba(6,2,4,0.62)', light: { dx: 0 }, weather: 'gold', spots: 2, lights: [{ x: 0, y: 15, r: 64, c: '255,210,120', a: 0.32 }, { pool: 1, x: 0, y: 156, r: 180, c: '255,230,180', a: 0.24 }] },
     music: 'final', amb: 'crowd', mat: '#a01820',
     build(c, W, hi) {
       const cx = W / 2;
@@ -335,13 +345,13 @@
       rect(c, cx - 43, GROUND + 3, 3, 1, '#ffffff'); rect(c, cx + 41, GROUND + 3, 3, 1, '#ffffff');
     },
     init(W) { this.J = makeJudges(true); this.crowd = makeCrowd(['#20202c', '#2a2a3a', '#14141c', '#f0f0ea'], Math.ceil(W / 28) + 2, 'back', 81); },
-    back(c, m, t, W) {
+    back(c, m, t, W, noJ) {
       // camera flashes & spotlights
       for (let i = 0; i < 2; i++) if (Math.random() < 0.06 + (this.ex || 0) * 0.2) { const x = Math.floor(Math.random() * W), y = 28 + Math.floor(Math.random() * 54); rect(c, x - 1, y, 3, 1, '#ffffff'); rect(c, x, y - 1, 1, 3, '#ffffff'); }
       for (let i = 0; i < 2; i++) { const x = Rn().cx + Math.sin(t * 0.012 + i * 2) * 120; poly(c, [[x - 6 + (i ? 60 : -60), 0], [x + 6 + (i ? 60 : -60), 0], [x + 30, 160], [x - 30, 160]], 'rgba(255,240,200,0.05)'); }
-      drawJudges(c, this.J, m, 98);
+      if (!noJ) drawJudges(c, this.J, m, 98);
     },
-    front(c, m, t, W, ex) { this.ex = ex; drawCrowd(c, this.crowd, -2, 182, 28, ex, t, false); }
+    front(c, m, t, W, ex, part) { this.ex = ex; drawCrowd(c, this.crowd, -2, 182, 28, ex, t, false); }
   };
 
   const ORDER = ['dojo', 'garden', 'temple', 'hk', 'pit', 'dawn', 'final'];
@@ -355,7 +365,8 @@
     if (!cache[key]) {
       for (const k in cache) if (k.startsWith(id + '|')) delete cache[k];
       const cv = document.createElement('canvas'); cv.width = W; cv.height = 216;
-      const c = cv.getContext('2d', { willReadFrequently: true }); c.imageSmoothingEnabled = false; def.build(c, W, hi); cache[key] = cv;
+      const c = cv.getContext('2d', { willReadFrequently: true }); c.imageSmoothingEnabled = false; def.build(c, W, hi);
+      const gpu = document.createElement('canvas'); gpu.width = W; gpu.height = 216; gpu.getContext('2d').drawImage(cv, 0, 0); cache[key] = gpu;
     }
     if (curId !== id || def._W !== W) { def.init(W); def._W = W; }
     cur = def; curId = id; cur.layer = cache[key];
@@ -364,6 +375,7 @@
   function drawBack(c, m, t, W) { if (!cur) return; c.drawImage(cur.layer, 0, 0); cur.back(c, m, t, W); }
   function drawFront(c, m, t, W) { if (!cur) return; excite *= 0.985; cur.front(c, m, t, W, excite); }
   function cheer(v) { excite = Math.min(1, excite + v); }
+  function judges(c, m) { if (cur && cur.J) drawJudges(c, cur.J, m, (cur.hd && cur.hd.jy) || 96); }
 
-  K.Arenas = { A, ORDER, use, drawBack, drawFront, cheer, GROUND, helpers: { rect, vgrad, poly, circ, mon, lantern, kanji, speckle, mountains } };
+  K.Arenas = { A, ORDER, use, drawBack, drawFront, cheer, judges, excite: () => (excite *= 0.985, excite), GROUND, helpers: { rect, vgrad, poly, circ, mon, lantern, kanji, speckle, mountains } };
 })(window.K88 = window.K88 || {});

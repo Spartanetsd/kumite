@@ -5,7 +5,7 @@
   const BELT_XP = [0, 400, 1200, 2500, 4200, 6500, 9500];
   const DEF = () => ({
     v: 1,
-    settings: { lang: null, visual: 'modern', crt: true, scan: true, glow: true, music: 0.6, sfx: 0.8, voice: true, diff: 1,
+    settings: { lang: null, visual: 'modern', quality: 'auto', crt: true, scan: true, glow: true, music: 0.6, sfx: 0.8, voice: true, diff: 1,
       layout: 'btn', cSize: 1, cAlpha: 0.6, cX: 0, cY: 0, floating: true, haptics: true, touch: 'auto', keys: null },
     stats: { fights: 0, wins: 0, losses: 0, ippons: 0, kos: 0, bestSurv: 0, time: 0, champs: 0, parries: 0, mokuso: 0 },
     ach: {}, xp: 0, belt: 0,

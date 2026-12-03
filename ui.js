@@ -21,7 +21,7 @@
 
   function mkItem(spec) {
     const b = document.createElement('div'); b.className = 'it' + (spec.cls ? ' ' + spec.cls : '') + (spec.dis ? ' dis' : ''); b.setAttribute('role', 'button'); b.tabIndex = -1;
-    const lab = '<span>' + esc(spec.label) + (spec.sub ? '<small>' + esc(spec.sub) + '</small>' : '') + '</span>';
+    const lab = (spec.icon ? '<i class="ico">' + esc(spec.icon) + '</i>' : '') + '<span class="lb">' + esc(spec.label) + (spec.sub ? '<small>' + esc(spec.sub) + '</small>' : '') + '</span>';
     const it = { el: b, spec };
     const render = () => {
       if (spec.t === 'toggle') b.innerHTML = lab + '<span class="v">' + (spec.get() ? K.L.t('on') : K.L.t('off')) + '</span>';
@@ -47,6 +47,7 @@
     UI.clear();
     const p = document.createElement('div'); p.className = 'pn' + (o.wide ? ' wide' : '') + (o.cls ? ' ' + o.cls : '');
     if (o.title) { const h = document.createElement('h1'); h.textContent = o.title; if (o.big) h.classList.add('big'); p.appendChild(h); }
+    p.style.animation = 'none'; void p.offsetWidth; p.style.animation = '';
     if (o.sub) { const h = document.createElement('h2'); h.textContent = o.sub; p.appendChild(h); }
     const add = (spec, parent) => {
       if (spec.t === 'html') { const d = document.createElement('div'); d.innerHTML = spec.html; parent.appendChild(d); if (spec.mount) spec.mount(d); return; }

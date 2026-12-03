@@ -75,6 +75,7 @@
     newBelt: ['NEW BELT!', 'НОВЫЙ ПОЯС!', 'НОВИЙ ПОЯС!'], achUnlocked: ['Achievement', 'Достижение', 'Досягнення'], arenaUnlocked: ['Arena unlocked', 'Открыта арена', 'Відкрито арену'], fighterUnlocked: ['Fighter unlocked', 'Открыт боец', 'Відкрито бійця'],
     // settings
     language: ['LANGUAGE', 'ЯЗЫК', 'МОВА'], visual: ['VISUAL MODE', 'ВИЗУАЛЬНЫЙ РЕЖИМ', 'ВІЗУАЛЬНИЙ РЕЖИМ'], classic: ['CLASSIC 1984', 'CLASSIC 1984', 'CLASSIC 1984'], modern: ['KUMITE 1988', 'KUMITE 1988', 'KUMITE 1988'],
+    quality: ['Graphics quality', 'Качество графики', 'Якість графіки'], q_high: ['HIGH', 'ВЫСОКОЕ', 'ВИСОКА'], q_med: ['MEDIUM', 'СРЕДНЕЕ', 'СЕРЕДНЯ'], q_low: ['ECONOMY', 'ЭКОНОМ', 'ЕКОНОМ'],
     crt: ['CRT curvature & vignette', 'Кинескоп и виньетка', 'Кінескоп і віньєтка'], scan: ['Scanlines', 'Строки развёртки', 'Рядки розгортки'], glow: ['Pixel glow', 'Свечение пикселей', 'Світіння пікселів'],
     musicVol: ['Music', 'Музыка', 'Музика'], sfxVol: ['Effects', 'Эффекты', 'Ефекти'], voice: ['Referee voice', 'Голос судьи', 'Голос судді'],
     controls: ['CONTROLS', 'УПРАВЛЕНИЕ', 'КЕРУВАННЯ'], layout: ['Touch layout', 'Сенсорная схема', 'Сенсорна схема'], lay_btn: ['Stick + buttons', 'Джойстик + кнопки', 'Джойстик + кнопки'], lay_dual: ['Two sticks (1984 style)', 'Два джойстика (как в 1984)', 'Два джойстики (як у 1984)'],

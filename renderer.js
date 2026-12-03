@@ -2,7 +2,7 @@
 'use strict';
 (function (K) {
   const H = 216;
-  const R = { W: 432, H, cx: 216, ground: 156, classic: false, crt: true, glow: true, t: 0 };
+  const R = { W: 432, H, cx: 216, ground: 156, classic: false, crt: true, glow: true, t: 0, hd: true, renderScale: 1, dpr: 1 };
 
   /* ---------- 5x7 arcade font (Latin caps & digits) ---------- */
   const G = {
@@ -84,10 +84,10 @@
   /* ---------- canvas setup ---------- */
   let screen, sctx, buf, bctx, bloom, blctx;
   function init(cv) {
-    screen = cv; sctx = cv.getContext('2d', { alpha: false });
+    screen = cv; sctx = cv.getContext('2d', { alpha: false }); R.sctx = sctx;
     buf = document.createElement('canvas'); bctx = buf.getContext('2d');
     bloom = document.createElement('canvas'); blctx = bloom.getContext('2d');
-    R.ctx = bctx; R.buf = buf;
+    R.ctx = bctx; R.buf = buf; R.sctx = sctx;
     resize();
   }
   function resize(box) {
@@ -98,7 +98,7 @@
     buf.width = W; buf.height = H; bctx.imageSmoothingEnabled = false;
     bloom.width = Math.ceil(W / 4); bloom.height = Math.ceil(H / 4);
     let cw = vw, ch = vw * H / W; if (ch > vh) { ch = vh; cw = vh * W / H; }
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2) * (R.hd ? R.renderScale : 1); R.dpr = dpr;
     screen.width = Math.round(cw * dpr); screen.height = Math.round(ch * dpr);
     screen.style.width = Math.round(cw) + 'px'; screen.style.height = Math.round(ch) + 'px';
     R.cssW = cw; R.cssH = ch; R.scale = ch / H;

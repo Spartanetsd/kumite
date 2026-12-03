@@ -36,6 +36,7 @@ button { font: inherit; }
 #scan, #vig { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 #scan { background-image: linear-gradient(rgba(0,0,0,0) 0%, rgba(0,0,0,0) 55%, rgba(0,0,0,.28) 56%, rgba(0,0,0,.28) 100%); background-size: 100% 3px; opacity: 0; }
 body.scan #scan { opacity: 1; }
+body.scan:not(.classic) #scan { opacity: .32; }
 body.crt #vig { background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 62%, rgba(0,0,0,.55) 100%); box-shadow: inset 0 0 40px rgba(0,0,0,.65); border-radius: 14px / 18px; }
 body.crt #screenWrap { border-radius: 14px / 18px; overflow: hidden; }
 body.crt #screenWrap::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: rgba(255,255,255,.02); animation: flick 4s infinite steps(1); }
@@ -132,3 +133,57 @@ body.ingame.touch #touch { display: block; }
 @media (max-height: 430px) { .pn { padding: 8px 12px; } .pn h1 { font-size: 18px; } .it { min-height: 34px; padding: 5px 10px 5px 22px; margin: 3px 0; font-size: 13px; } .it small { display: none; } .big { font-size: 26px !important; } }
 @media (orientation: portrait) { #cab { top: 20vh; width: 96vw; --u: 0.64vw; } }
 .pn .row .it.sm { width: auto; flex: 1 1 22%; justify-content: center; }
+
+/* ======================================================================
+   v1.1 — KUMITE 1988 visual mode: calm glass, clear type, content first.
+   (CLASSIC 1984 keeps the arcade styling above.)
+   ====================================================================== */
+body:not(.classic) { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+.it .ico { font-style: normal; display: none; }
+body:not(.classic) .pn { background: rgba(14, 14, 24, 0.52); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); border: 1px solid rgba(255,255,255,0.14); border-radius: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08); padding: 16px 18px; text-transform: none; animation: pnIn .28s cubic-bezier(.2,.8,.2,1); }
+@keyframes pnIn { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+body:not(.classic) .pn h1 { font-size: 24px; font-weight: 800; letter-spacing: .5px; color: #fff; text-shadow: none; text-align: left; margin: 2px 4px 2px; }
+body:not(.classic) .pn h1.big { text-align: center; font-size: 34px !important; background: linear-gradient(180deg, #fff6d8, #f2b640); -webkit-background-clip: text; background-clip: text; color: transparent; }
+body:not(.classic) .pn h2 { text-align: left; color: rgba(235,235,245,0.6); font-size: 12px; letter-spacing: .2px; margin: 0 4px 10px; font-weight: 500; }
+body:not(.classic) .it { background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; font-size: 15px; font-weight: 650; letter-spacing: .3px; text-transform: none; padding: 9px 14px; margin: 5px 0; min-height: 44px; color: #f5f5f7; transition: background .15s, border-color .15s, transform .15s; }
+body:not(.classic) .it small { color: rgba(235,235,245,0.55); font-size: 11.5px; margin-top: 1px; }
+body:not(.classic) .it.f, body:not(.classic) .it:hover { background: rgba(255,255,255,0.13); border-color: rgba(255,214,120,0.55); color: #fff; box-shadow: 0 0 0 1px rgba(255,214,120,0.15), 0 8px 24px rgba(0,0,0,0.25); }
+body:not(.classic) .it.f::before { content: ""; left: 0; top: 22%; bottom: 22%; width: 3px; border-radius: 3px; background: linear-gradient(#ffe08a, #f2a020); animation: none; }
+body:not(.classic) .it:active { transform: scale(.985); }
+body:not(.classic) .it .v { color: #ffd36a; font-weight: 600; }
+body:not(.classic) .it .ico { display: inline-flex; width: 34px; height: 34px; flex: 0 0 34px; align-items: center; justify-content: center; margin-right: 4px; border-radius: 10px; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-size: 20px; color: #ffe2a0; background: linear-gradient(160deg, rgba(255,200,90,0.22), rgba(255,120,40,0.08)); border: 1px solid rgba(255,210,120,0.25); }
+body:not(.classic) .it .lb { flex: 1; }
+body:not(.classic) .it { justify-content: flex-start; gap: 10px; }
+body:not(.classic) .it > .v { margin-left: auto; }
+body:not(.classic) .pn.main { position: absolute; left: calc(14px + var(--sal)); top: calc(10px + var(--sat)); bottom: calc(10px + var(--sab)); width: min(380px, 44vw); max-height: none; min-width: 0; }
+body:not(.classic) .pn.main h1 { font-size: 30px; font-weight: 900; letter-spacing: 1px; background: linear-gradient(180deg, #ffffff 30%, #ffc44a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+body:not(.classic) .note { color: rgba(235,235,245,0.45); font-size: 10.5px; }
+body:not(.classic) .card { border-radius: 14px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); padding: 6px; transition: transform .15s; }
+body:not(.classic) .card.f { border-color: rgba(255,214,120,0.7); background: rgba(255,214,120,0.12); box-shadow: 0 8px 26px rgba(0,0,0,0.35); transform: translateY(-2px); }
+body:not(.classic) .card canvas { border-radius: 10px; background: radial-gradient(circle at 50% 30%, #3a3a70, #14142a); }
+body:not(.classic) .card .nm { font-size: 11px; letter-spacing: .4px; }
+body:not(.classic) .info { color: rgba(245,245,250,0.9); font-size: 12px; }
+body:not(.classic) .bars b { border-radius: 3px; background: linear-gradient(90deg, #ffe08a, #ff8a3a); }
+body:not(.classic) table.st td { border-bottom: 1px solid rgba(255,255,255,0.06); padding: 5px 6px; }
+body:not(.classic) table.st td:last-child { color: #ffd36a; }
+body:not(.classic) .rung { border-radius: 10px; border-color: rgba(255,255,255,0.08); }
+body:not(.classic) .rung.cur { border-color: rgba(255,214,120,0.7); background: rgba(255,214,120,0.12); }
+body:not(.classic) .rung canvas { border-radius: 7px; }
+body:not(.classic) .toast { background: rgba(20,20,30,0.6); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.14); border-radius: 14px; padding: 8px 12px; font-size: 12.5px; box-shadow: 0 10px 30px rgba(0,0,0,0.4); }
+body:not(.classic) .toast b { color: #ffd36a; font-size: 10.5px; letter-spacing: .6px; text-transform: uppercase; }
+body:not(.classic) .lesson { border-radius: 14px; background: rgba(14,14,24,0.55); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.14); font-size: 12.5px; padding: 6px 10px; }
+body:not(.classic) .lesson button { border-radius: 9px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); color: #fff; }
+body:not(.classic) .initials span { font-family: -apple-system, "SF Pro Display", sans-serif; font-weight: 800; }
+/* touch controls: frosted glass */
+body:not(.classic) .t-stick { border: 1.5px solid rgba(255,255,255,0.35); background: radial-gradient(circle, rgba(255,255,255,0.10), rgba(255,255,255,0.03) 70%); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+body:not(.classic) .t-knob { background: radial-gradient(circle at 35% 30%, #ffffff, #d8d8e0 55%, #8a8a98 100%); box-shadow: 0 4px 14px rgba(0,0,0,0.45); }
+body:not(.classic) .t-btn { border: 1.5px solid rgba(255,255,255,0.45); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 6px 16px rgba(0,0,0,0.35); }
+body:not(.classic) .t-btn span { font-family: -apple-system, "SF Pro Text", sans-serif; font-size: 10.5px; font-weight: 800; letter-spacing: .6px; }
+body:not(.classic) .t-p { background: radial-gradient(circle at 40% 30%, rgba(255,140,120,0.95), rgba(200,32,15,0.85)); }
+body:not(.classic) .t-k { background: radial-gradient(circle at 40% 30%, rgba(255,200,110,0.95), rgba(208,106,16,0.85)); }
+body:not(.classic) .t-b { background: radial-gradient(circle at 40% 30%, rgba(140,190,255,0.95), rgba(28,74,184,0.85)); }
+body:not(.classic) .t-d { background: radial-gradient(circle at 40% 30%, rgba(150,240,160,0.95), rgba(28,138,58,0.85)); }
+body:not(.classic) .t-btn.on { box-shadow: inset 0 3px 8px rgba(0,0,0,0.35), 0 0 22px rgba(255,255,255,0.55); }
+body:not(.classic) .t-pause { border-radius: 12px; background: rgba(20,20,30,0.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.2); }
+@media (max-height: 430px) { body:not(.classic) .it { min-height: 38px; padding: 6px 12px; margin: 4px 0; font-size: 14px; } body:not(.classic) .it .ico { width: 28px; height: 28px; flex-basis: 28px; font-size: 17px; } body:not(.classic) .pn.main h1 { font-size: 24px; } }
+body:not(.classic) #toasts { left: auto; right: calc(10px + var(--sar)); align-items: flex-end; }
