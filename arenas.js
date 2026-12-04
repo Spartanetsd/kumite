@@ -94,7 +94,12 @@
       if (p.turn > 0) { p.turn--; st = 2; } else if (Math.random() < 0.0012) p.turn = 50 + Math.floor(Math.random() * 60);
       if (excite > 0.25 && p.jit < excite) st = ((t + p.ph) >> 3) % 2 ? 3 : 1;
       else if (st === 0 && ((t + p.ph) % 240) < 6) st = 1;
-      c.drawImage(p.spr[st], Math.round(x), Math.round(y + (stagger && (i & 1) ? 12 : 0)));
+      const yy = Math.round(y + (stagger && (i & 1) ? 12 : 0));
+      c.drawImage(p.spr[st], Math.round(x), yy);
+      if (people.money && st === 3 && p.jit < 0.7) { // bets waved in the air
+        const hx = Math.round(x) + ((i & 1) ? 15 : 0), fl = ((t + p.ph) >> 2) & 1;
+        c.fillStyle = '#3e7a30'; c.fillRect(hx, yy - 2, fl ? 4 : 3, fl ? 2 : 3); c.fillStyle = '#a6d884'; c.fillRect(hx + 1, yy - 2 + (fl ? 0 : 1), 1, 1);
+      }
     }
   }
 
@@ -104,7 +109,7 @@
 
   // 1. Blue dojo — the arcade-cabinet look
   A.dojo = {
-    hd: { hz: 86, jy: 96, refl: 0.12, rim: '#eef2ff', amb: '#2030a0', ambK: 0.07, haze: 'rgba(8,12,48,0.28)', grade: ['rgba(70,90,220,0.55)', 'rgba(255,170,90,0.4)'], vig: 0.55, sil: 'rgba(8,10,30,0.58)', light: { dx: 0.35 }, weather: 'motes', lights: [{ x: -110, y: 6, r: 80, c: '255,236,200', a: 0.2 }, { x: 0, y: -4, r: 120, c: '255,240,210', a: 0.24 }, { x: 110, y: 6, r: 80, c: '255,236,200', a: 0.2 }, { pool: 1, x: 0, y: 156, r: 160, c: '255,245,225', a: 0.2 }] },
+    hd: { hz: 86, jy: 96, refl: 0.12, rim: '#eef2ff', amb: '#2030a0', ambK: 0.07, haze: 'rgba(8,12,48,0.28)', grade: ['rgba(70,90,220,0.55)', 'rgba(255,170,90,0.4)'], vig: 0.55, sil: 'rgba(8,10,30,0.58)', light: { dx: 0.35 }, weather: 'motes', rims: [{ dx: 0.15, dy: -1, c: '255,240,220', a: 0.2 }], lights: [{ x: -110, y: 6, r: 80, c: '255,236,200', a: 0.2 }, { x: 0, y: -4, r: 120, c: '255,240,210', a: 0.24 }, { x: 110, y: 6, r: 80, c: '255,236,200', a: 0.2 }, { pool: 1, x: 0, y: 156, r: 160, c: '255,245,225', a: 0.2 }] },
     music: 'fight', amb: 'dojo', mat: '#2a3ec8',
     build(c, W, hi) {
       const cx = W / 2;
@@ -140,7 +145,7 @@
 
   // 2. Japanese garden
   A.garden = {
-    hd: { hz: 88, jy: 98, refl: 0, rim: '#fff0d0', amb: '#ffb070', ambK: 0.06, haze: 'rgba(255,220,180,0.16)', grade: ['rgba(120,180,255,0.4)', 'rgba(255,190,120,0.4)'], vig: 0.42, sil: 'rgba(20,24,30,0.5)', light: { dx: 0.6 }, weather: 'leaves', lights: [{ x: -240, y: -30, r: 240, c: '255,220,160', a: 0.3 }, { pool: 1, x: -40, y: 160, r: 180, c: '255,230,190', a: 0.14 }], rays: [{ x: -270, w: 70, skew: 170, a: 0.11, c: '255,230,180' }, { x: -180, w: 40, skew: 160, a: 0.08, c: '255,230,180' }, { x: -110, w: 26, skew: 150, a: 0.06, c: '255,230,180' }] },
+    hd: { hz: 88, jy: 98, refl: 0, rim: '#fff0d0', amb: '#ffb070', ambK: 0.06, haze: 'rgba(255,220,180,0.16)', grade: ['rgba(120,180,255,0.4)', 'rgba(255,190,120,0.4)'], vig: 0.42, sil: 'rgba(20,24,30,0.5)', light: { dx: 0.6 }, weather: 'leaves', rims: [{ dx: -0.75, dy: -0.65, c: '255,214,150', a: 0.34 }], lights: [{ x: -240, y: -30, r: 240, c: '255,220,160', a: 0.3 }, { pool: 1, x: -40, y: 160, r: 180, c: '255,230,190', a: 0.14 }], rays: [{ x: -270, w: 70, skew: 170, a: 0.11, c: '255,230,180' }, { x: -180, w: 40, skew: 160, a: 0.08, c: '255,230,180' }, { x: -110, w: 26, skew: 150, a: 0.06, c: '255,230,180' }] },
     music: 'fight2', amb: 'garden', mat: '#b8b0a0',
     build(c, W, hi) {
       const cx = W / 2;
@@ -178,7 +183,7 @@
 
   // 3. Mountain monastery
   A.temple = {
-    hd: { hz: 88, jy: 98, refl: 0.05, rim: '#eef4ff', amb: '#8aa0c8', ambK: 0.08, haze: 'rgba(220,230,245,0.28)', grade: ['rgba(150,190,255,0.4)', 'rgba(200,170,140,0.3)'], vig: 0.45, sil: 'rgba(30,20,16,0.5)', light: { dx: -0.3 }, weather: 'mist', lights: [{ x: 0, y: -40, r: 260, c: '235,242,255', a: 0.2 }, { x: 124, y: 46, r: 30, c: '255,210,140', a: 0.16 }], rays: [{ x: -70, w: 60, skew: -40, a: 0.09, c: '230,240,255' }, { x: 50, w: 40, skew: -40, a: 0.07, c: '230,240,255' }] },
+    hd: { hz: 88, jy: 98, refl: 0.05, rim: '#eef4ff', amb: '#8aa0c8', ambK: 0.08, haze: 'rgba(220,230,245,0.28)', grade: ['rgba(150,190,255,0.4)', 'rgba(200,170,140,0.3)'], vig: 0.45, sil: 'rgba(30,20,16,0.5)', light: { dx: -0.3 }, weather: 'mist', rims: [{ dx: 0.1, dy: -1, c: '225,235,255', a: 0.22 }], smoke: { c: '225,232,245', a: 0.1 }, lights: [{ x: 0, y: -40, r: 260, c: '235,242,255', a: 0.2 }, { x: 124, y: 46, r: 30, c: '255,210,140', a: 0.16 }], rays: [{ x: -70, w: 60, skew: -40, a: 0.09, c: '230,240,255' }, { x: 50, w: 40, skew: -40, a: 0.07, c: '230,240,255' }] },
     music: 'fight2', amb: 'temple', mat: '#8a8478',
     build(c, W, hi) {
       const cx = W / 2;
@@ -213,7 +218,7 @@
 
   // 4. Night Hong Kong rooftop, 1980s
   A.hk = {
-    hd: { hz: 95, jy: 100, refl: 0.34, ripple: 1, rim: '#ff9ad8', amb: '#3a1860', ambK: 0.18, haze: 'rgba(30,10,60,0.18)', grade: ['rgba(140,40,220,0.5)', 'rgba(20,200,220,0.35)'], vig: 0.62, sil: 'rgba(6,4,14,0.66)', light: { dx: -0.2 }, weather: 'rain', lights: [{ x: -132, y: 28, r: 74, c: '255,58,138', a: 0.36, f: 1 }, { x: -42, y: 18, r: 62, c: '64,240,255', a: 0.3, f: 1 }, { x: 108, y: 24, r: 68, c: '255,90,42', a: 0.32, f: 1 }, { x: 48, y: 50, r: 50, c: '240,240,64', a: 0.24, f: 1 }, { pool: 1, x: -70, y: 162, r: 150, c: '255,60,160', a: 0.16 }, { pool: 1, x: 80, y: 162, r: 150, c: '60,220,255', a: 0.14 }] },
+    hd: { hz: 95, jy: 100, refl: 0.34, ripple: 1, rim: '#ff9ad8', amb: '#3a1860', ambK: 0.18, haze: 'rgba(30,10,60,0.18)', grade: ['rgba(140,40,220,0.5)', 'rgba(20,200,220,0.35)'], vig: 0.62, sil: 'rgba(6,4,14,0.66)', light: { dx: -0.2 }, weather: 'rain', lightning: 1, smoke: { c: '130,100,190', a: 0.07 }, lights: [{ x: -132, y: 28, r: 74, c: '255,58,138', a: 0.36, f: 1, fl: 0.3 }, { x: -42, y: 18, r: 62, c: '64,240,255', a: 0.3, f: 1, fl: 0.3 }, { x: 108, y: 24, r: 68, c: '255,90,42', a: 0.32, f: 1 }, { x: 48, y: 50, r: 50, c: '240,240,64', a: 0.24, f: 1 }, { pool: 1, x: -70, y: 162, r: 150, c: '255,60,160', a: 0.16 }, { pool: 1, x: 80, y: 162, r: 150, c: '60,220,255', a: 0.14 }] },
     music: 'night', amb: 'rain', mat: '#3a3448',
     build(c, W, hi) {
       const cx = W / 2;
@@ -234,7 +239,7 @@
       // water tank
       rect(c, W - 40, 40, 30, 42, '#3a2a2a'); rect(c, W - 42, 38, 34, 4, '#4a3a38'); rect(c, W - 36, 82, 2, 6, '#2a1a1a'); rect(c, W - 16, 82, 2, 6, '#2a1a1a');
     },
-    init(W) { this.J = makeJudges(false); this.crowd = makeCrowd(['#3a3a4a', '#6a2a2a', '#2a3a5a', '#5a5a3a', '#4a2a4a'], Math.ceil(W / 22) + 2, 'stand', 41); this.front = this.front; this.drops = []; this.flick = 0; },
+    init(W) { this.J = makeJudges(false); this.crowd = makeCrowd(['#3a3a4a', '#6a2a2a', '#2a3a5a', '#5a5a3a', '#4a2a4a'], Math.ceil(W / 22) + 2, 'stand', 41); this.crowd.money = true; this.front = this.front; this.drops = []; this.flick = 0; },
     back(c, m, t, W, noJ) {
       drawCrowd(c, this.crowd, -8, 60, 22, Math.max(0.2, this.ex || 0), t, false);
       if (!noJ) drawJudges(c, this.J, m, 100);
@@ -251,7 +256,7 @@
 
   // 5. Underground Kumite pit
   A.pit = {
-    hd: { hz: 88, jy: 104, refl: 0, rim: '#ffd8a0', amb: '#3a2010', ambK: 0.12, haze: 'rgba(30,18,10,0.32)', grade: ['rgba(255,150,60,0.3)', 'rgba(60,20,10,0.45)'], vig: 0.72, sil: 'rgba(8,5,3,0.72)', light: { dx: 0 }, weather: 'smoke', lights: [{ x: -150, y: 34, r: 76, c: '255,200,120', a: 0.32, sw: 1 }, { x: -50, y: 34, r: 76, c: '255,200,120', a: 0.32, sw: 1 }, { x: 50, y: 34, r: 76, c: '255,200,120', a: 0.32, sw: 1 }, { x: 150, y: 34, r: 76, c: '255,200,120', a: 0.32, sw: 1 }, { pool: 1, x: 0, y: 158, r: 180, c: '255,220,160', a: 0.24 }] },
+    hd: { hz: 88, jy: 104, refl: 0, rim: '#ffd8a0', amb: '#3a2010', ambK: 0.12, haze: 'rgba(30,18,10,0.32)', grade: ['rgba(255,150,60,0.3)', 'rgba(60,20,10,0.45)'], vig: 0.72, sil: 'rgba(8,5,3,0.72)', light: { dx: 0 }, weather: 'smoke', dark: 0.42, smoke: { c: '96,74,54', a: 0.1 }, board: { x: 64, y: 40, w: 60, h: 29 }, cones: [-150, -50, 50, 150].map((x, i) => ({ x: x + 0.5, i, sw: 1, y: 35, len: 121, w0: 2.5, w1: 22, c: '255,206,130', a: 0.085 })), lights: [{ x: -150, y: 34, r: 76, c: '255,200,120', a: 0.32, sw: 1, i: 0 }, { x: -50, y: 34, r: 76, c: '255,200,120', a: 0.32, sw: 1, i: 1 }, { x: 50, y: 34, r: 76, c: '255,200,120', a: 0.32, sw: 1, i: 2 }, { x: 150, y: 34, r: 76, c: '255,200,120', a: 0.32, sw: 1, i: 3 }, { pool: 1, x: 0, y: 158, r: 180, c: '255,220,160', a: 0.24 }] },
     music: 'kumite', amb: 'crowd', mat: '#8a6a48',
     build(c, W, hi) {
       const cx = W / 2;
@@ -269,7 +274,7 @@
       // gong
       const gx = cx - 176; rect(c, gx, 50, 2, 40, '#2a1a10'); rect(c, gx + 22, 50, 2, 40, '#2a1a10'); rect(c, gx, 50, 24, 2, '#2a1a10'); circ(c, gx + 12, 66, 9, '#b08a30'); circ(c, gx + 12, 66, 6, '#d8b048'); circ(c, gx + 12, 66, 2, '#8a6a20');
     },
-    init(W) { this.crowd = makeCrowd(['#4a3a2a', '#2a2a3a', '#6a2a1a', '#3a4a2a', '#5a5a5a'], Math.ceil(W / 18) + 2, 'stand', 61); this.crowd2 = makeCrowd(['#3a2a20', '#20202a', '#4a1a10'], Math.ceil(W / 18) + 2, 'stand', 63); this.front2 = makeCrowd(['#2a2020', '#30303a', '#3a2a1a'], Math.ceil(W / 24) + 2, 'back', 67); this.J = makeJudges(false); },
+    init(W) { this.crowd = makeCrowd(['#4a3a2a', '#2a2a3a', '#6a2a1a', '#3a4a2a', '#5a5a5a'], Math.ceil(W / 18) + 2, 'stand', 61); this.crowd2 = makeCrowd(['#3a2a20', '#20202a', '#4a1a10'], Math.ceil(W / 18) + 2, 'stand', 63); this.crowd.money = this.crowd2.money = true; this.front2 = makeCrowd(['#2a2020', '#30303a', '#3a2a1a'], Math.ceil(W / 24) + 2, 'back', 67); this.J = makeJudges(false); },
     back(c, m, t, W, noJ) {
       const ex = Math.max(0.3, this.ex || 0);
       drawCrowd(c, this.crowd2, -6, 12, 18, ex, t + 30, false);
@@ -288,7 +293,7 @@
 
   // 6. Wooden dojo at dawn
   A.dawn = {
-    hd: { hz: 86, jy: 96, refl: 0.13, rim: '#ffc890', amb: '#8a4018', ambK: 0.1, haze: 'rgba(255,170,110,0.12)', grade: ['rgba(255,150,120,0.4)', 'rgba(255,200,120,0.35)'], vig: 0.45, sil: 'rgba(30,14,6,0.55)', light: { dx: -0.5 }, weather: 'motes', lights: [{ x: -161, y: 42, r: 64, c: '255,190,140', a: 0.26 }, { x: -57, y: 42, r: 64, c: '255,190,140', a: 0.26 }, { x: 87, y: 42, r: 64, c: '255,190,140', a: 0.26 }, { pool: 1, x: 0, y: 160, r: 170, c: '255,200,150', a: 0.14 }], rays: [{ x: -175, w: 50, skew: 110, a: 0.11, c: '255,200,150' }, { x: -70, w: 50, skew: 110, a: 0.1, c: '255,200,150' }, { x: 75, w: 50, skew: 110, a: 0.1, c: '255,200,150' }] },
+    hd: { hz: 86, jy: 96, refl: 0.13, rim: '#ffc890', amb: '#8a4018', ambK: 0.1, haze: 'rgba(255,170,110,0.12)', grade: ['rgba(255,150,120,0.4)', 'rgba(255,200,120,0.35)'], vig: 0.45, sil: 'rgba(30,14,6,0.55)', light: { dx: -0.5 }, weather: 'motes', rims: [{ dx: -0.85, dy: -0.5, c: '255,196,140', a: 0.3 }], lights: [{ x: -161, y: 42, r: 64, c: '255,190,140', a: 0.26 }, { x: -57, y: 42, r: 64, c: '255,190,140', a: 0.26 }, { x: 87, y: 42, r: 64, c: '255,190,140', a: 0.26 }, { pool: 1, x: 0, y: 160, r: 170, c: '255,200,150', a: 0.14 }], rays: [{ x: -175, w: 50, skew: 110, a: 0.11, c: '255,200,150' }, { x: -70, w: 50, skew: 110, a: 0.1, c: '255,200,150' }, { x: 75, w: 50, skew: 110, a: 0.1, c: '255,200,150' }] },
     music: 'dawn', amb: 'birds', mat: '#a06a3a',
     build(c, W, hi) {
       const cx = W / 2;
@@ -323,7 +328,7 @@
 
   // 7. Final tournament arena
   A.final = {
-    hd: { hz: 92, jy: 98, refl: 0.26, rim: '#ffe2a0', amb: '#3a0810', ambK: 0.1, haze: 'rgba(20,4,10,0.25)', grade: ['rgba(255,180,80,0.3)', 'rgba(140,0,30,0.4)'], vig: 0.62, sil: 'rgba(6,2,4,0.62)', light: { dx: 0 }, weather: 'gold', spots: 2, lights: [{ x: 0, y: 15, r: 64, c: '255,210,120', a: 0.32 }, { pool: 1, x: 0, y: 156, r: 180, c: '255,230,180', a: 0.24 }] },
+    hd: { hz: 92, jy: 98, refl: 0.26, rim: '#ffe2a0', amb: '#3a0810', ambK: 0.1, haze: 'rgba(20,4,10,0.25)', grade: ['rgba(255,180,80,0.3)', 'rgba(140,0,30,0.4)'], vig: 0.62, sil: 'rgba(6,2,4,0.62)', light: { dx: 0 }, weather: 'gold', spots: 2, dark: 0.16, rims: [{ dx: 0, dy: -1, c: '255,236,200', a: 0.26 }], smoke: { c: '230,200,150', a: 0.07 }, lights: [{ x: 0, y: 15, r: 64, c: '255,210,120', a: 0.32, fl: 0.45 }, { pool: 1, x: 0, y: 156, r: 180, c: '255,230,180', a: 0.24 }] },
     music: 'final', amb: 'crowd', mat: '#a01820',
     build(c, W, hi) {
       const cx = W / 2;

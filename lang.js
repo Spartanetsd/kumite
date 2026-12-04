@@ -75,6 +75,8 @@
     newBelt: ['NEW BELT!', 'НОВЫЙ ПОЯС!', 'НОВИЙ ПОЯС!'], achUnlocked: ['Achievement', 'Достижение', 'Досягнення'], arenaUnlocked: ['Arena unlocked', 'Открыта арена', 'Відкрито арену'], fighterUnlocked: ['Fighter unlocked', 'Открыт боец', 'Відкрито бійця'],
     // settings
     language: ['LANGUAGE', 'ЯЗЫК', 'МОВА'], visual: ['VISUAL MODE', 'ВИЗУАЛЬНЫЙ РЕЖИМ', 'ВІЗУАЛЬНИЙ РЕЖИМ'], classic: ['CLASSIC 1984', 'CLASSIC 1984', 'CLASSIC 1984'], modern: ['KUMITE 1988', 'KUMITE 1988', 'KUMITE 1988'],
+    blood: ['Blood effects', 'Эффекты крови', 'Ефекти крові'], replayOpt: ['KO replay', 'Повтор нокаута', 'Повтор нокауту'], replay: ['REPLAY', 'ПОВТОР', 'ПОВТОР'],
+    introCap: ['UNDERGROUND KUMITE', 'ПОДПОЛЬНОЕ КУМИТЕ', 'ПІДПІЛЬНЕ КУМІТЕ'], introCap2: ['Full contact. One winner.', 'Полный контакт. Один победитель.', 'Повний контакт. Один переможець.'],
     quality: ['Graphics quality', 'Качество графики', 'Якість графіки'], q_high: ['HIGH', 'ВЫСОКОЕ', 'ВИСОКА'], q_med: ['MEDIUM', 'СРЕДНЕЕ', 'СЕРЕДНЯ'], q_low: ['ECONOMY', 'ЭКОНОМ', 'ЕКОНОМ'],
     crt: ['CRT curvature & vignette', 'Кинескоп и виньетка', 'Кінескоп і віньєтка'], scan: ['Scanlines', 'Строки развёртки', 'Рядки розгортки'], glow: ['Pixel glow', 'Свечение пикселей', 'Світіння пікселів'],
     musicVol: ['Music', 'Музыка', 'Музика'], sfxVol: ['Effects', 'Эффекты', 'Ефекти'], voice: ['Referee voice', 'Голос судьи', 'Голос судді'],

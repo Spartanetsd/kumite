@@ -249,7 +249,11 @@
     potThrow(t) { whoosh(t, 400, 900, 0.4, 0.3); },
     potBreak(t) { burstN(t, 4200, 0.8, 0.25, 0.6, 'highpass'); for (let i = 0; i < 5; i++) tone(t + i * 0.025, 'square', 1800 + Math.random() * 1600, 0.04, 0.08); thump(t, 160, 0.12, 0.4); },
     bell(t) { [1, 2.4, 3.9, 5.2].forEach((r, i) => tone(t, 'sine', 196 * r, 3.5 - i * 0.6, 0.12 / (i + 1))); },
-    ko(t) { thump(t, 60, 0.8, 1); burstN(t, 200, 0.6, 0.8, 0.6, 'lowpass'); }
+    ko(t) { thump(t, 60, 0.8, 1); burstN(t, 200, 0.6, 0.8, 0.6, 'lowpass'); },
+    thunder(t) { burstN(t, 2600, 0.5, 0.14, 0.22, 'highpass'); const g = gain(0, sfx); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.6, t + 0.1); g.gain.setTargetAtTime(0.0001, t + 0.7, 0.9); noise(t, t + 4.6, filt('lowpass', 150, 0.8, g)); thump(t + 0.04, 46, 1.8, 0.55); for (let i = 1; i < 4; i++) burstN(t + i * 0.5 + Math.random() * 0.25, 80 + Math.random() * 70, 0.7, 1, 0.32 / i, 'lowpass'); },
+    rewind(t) { whoosh(t, 3400, 380, 0.42, 0.55); tone(t, 'sawtooth', 1800, 0.38, 0.04, 140); burstN(t + 0.3, 900, 0.8, 0.16, 0.18); },
+    heart(t) { thump(t, 58, 0.2, 0.75); thump(t + 0.24, 52, 0.26, 0.6); },
+    slowHit(t) { thump(t, 52, 1.3, 1); burstN(t, 260, 0.6, 1.1, 0.7, 'lowpass'); tone(t, 'sawtooth', 90, 0.7, 0.22, 28); burstN(t + 0.02, 1400, 0.8, 0.5, 0.18); }
   };
   function sfxPlay(name, p) { if (!A.ok || !ctx || ctx.state !== 'running') return; const f = SFX[name]; if (f) try { f(now() + 0.005, p); } catch (e) { } }
 

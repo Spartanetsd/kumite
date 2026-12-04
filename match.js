@@ -61,6 +61,7 @@
       if (this.judge.t > 0 && --this.judge.t === 0) { this.judge.ref = 0; this.judge.w = 0; this.judge.r = 0; }
       if (this.zoom) { this.zoom.t++; }
       if (this.slow > 0) { this.slow--; this.slowAcc += this.slowRate || 0.3; if (this.slowAcc < 1) return; this.slowAcc -= 1; }
+      this.sf = (this.sf || 0) + 1; // simulated frames (replay clock)
       this.st++;
       const fs = this.f;
       switch (this.state) {
