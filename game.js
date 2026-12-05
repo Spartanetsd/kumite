@@ -1,7 +1,7 @@
 /* KUMITE '88 — game.js : boot, cabinet intro, scenes, game modes, progression */
 'use strict';
 (function (K) {
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
   const L = K.L, S = K.Store, R = K.Render, A = K.Audio, I = K.Input, UI = K.UI, F = K.Fighters, AR = K.Arenas, SP = K.Sprites, ST = K.Stage, ART = K.Art;
   const useArt = () => !!(ART && ART.ready && R.hd);
   const lookFor = arena => R.hd ? { hd: true, light: (AR.A[arena] || AR.A.dojo).hd } : null;
@@ -409,8 +409,11 @@
   const Demo = {
     m: null, n: 0,
     make() {
-      const ids = F.OPPONENTS.concat(['kai']), a = ids[rnd(ids.length)]; let b = ids[rnd(ids.length)]; if (b === a) b = 'mori';
-      const da = F.BY_ID[a], db = a === b ? F.altColors(F.BY_ID[b]) : F.BY_ID[b];
+      const ids = ['kai'].concat(F.OPPONENTS), a = ids[rnd(ids.length)];
+      let b = a, guard = 0;
+      while (b === a && guard++ < 8) b = ids[rnd(ids.length)];
+      if (b === a) b = ids.find(x => x !== a);
+      const da = F.BY_ID[a], db = F.BY_ID[b];
       this.arena = ['dojo', 'dojo', 'garden', 'dawn', 'temple', 'final'][this.n++ % 6];
       const m = new K.Match({ rules: 'sport', p1: { def: da }, p2: { def: db }, classic: R.classic, skipIntro: false, look: lookFor(this.arena) });
       m.setCtrl(0, new K.AI.AI(m.f[0], m.f[1], da.ai, 2 + Math.random() * 1.5, m)); m.setCtrl(1, new K.AI.AI(m.f[1], m.f[0], db.ai, 2 + Math.random() * 1.5, m));
@@ -567,7 +570,7 @@
     if (mode === 'mokuso') return pickFighter(L.t('selFighter'), id => pickArena(ar => runMokuso(id, ar), back), back);
   }
   function playerDef(id) { const d = F.BY_ID[id]; return id === 'kai' ? F.withBelt(d, S.data.belt) : d; }
-  function oppDef(id, mine) { const d = F.BY_ID[id]; return id === mine ? F.altColors(d) : d; }
+  function oppDef(id, mine) { return id === mine ? F.opponent(id, mine) : F.BY_ID[id]; }
 
   // ---- VS screen ----
   // VS with the key art: two faces, one word
@@ -886,6 +889,7 @@
       case 'parry': A.sfx('parry'); fxb(cx + ev.x, gy + ev.y, 'parry'); float('PARRY', cx + ev.f.x, gy - 74, { c: '#a0e8ff' }); if (ev.f.order === 0 && sc.cfg.mode !== 'versus') { S.data.stats.parries++; if (S.data.stats.parries >= 10) S.award('wall'); } break;
       case 'guardbreak': float('GUARD BREAK', cx + ev.f.x, gy - 74, { c: '#ff8040' }); A.sfx('hitH'); break;
       case 'dodged': float('MISS', cx + ev.f.x, gy - 70, { c: '#c0c0ff', life: 30 }); break;
+      case 'dash': A.sfx('dodge'); fxb(cx + ev.f.x, gy, 'dust', 6); if (ev.f.order === 0) I.haptic(); break;
       case 'dodge': A.sfx('dodge'); break;
       case 'feint': A.sfx('feint'); break;
       case 'step': if (Math.random() < 0.6) A.sfx('step'); break;
@@ -929,9 +933,9 @@
   }
   function resume(sc) { UI.clear(); G.paused = false; G.bgPaused = false; I.clear(); A.unlock(); if (sc && sc.upT) sc.upT = 0; if (sc && sc.cfg.training) trainingBar(sc); }
   function moveList(back) {
-    const rows = [['jab', 'h_jab'], ['gyk', 'h_gyk'], ['lp', 'h_lp'], ['fk', 'h_fk'], ['rh', 'h_rh'], ['bk', 'h_bk'], ['sw', 'h_sw'], ['jk', 'h_jk'], ['block', 'h_block'], ['lblock', 'h_lblock'], ['dodge', 'h_dodge'], ['feint', 'h_feint'], ['parry', 'h_parry'], ['combo', 'h_combo']];
+    const rows = [['jab', 'h_jab'], ['gyk', 'h_gyk'], ['lp', 'h_lp'], ['fk', 'h_fk'], ['rh', 'h_rh'], ['bk', 'h_bk'], ['sw', 'h_sw'], ['jk', 'h_jk'], ['dash', 'h_dash'], ['block', 'h_block'], ['lblock', 'h_lblock'], ['dodge', 'h_dodge'], ['feint', 'h_feint'], ['parry', 'h_parry'], ['combo', 'h_combo']];
     const M = K.Combat.MOVES;
-    const html = '<table class="st">' + rows.map(([id, h]) => '<tr><td>' + UI.esc(L.t('m_' + id)) + (M[id] ? ' <small style="color:#889">' + M[id].s + '/' + M[id].a + '/' + M[id].r + 'f · ' + (M[id].pts >= 1 ? 'IPPON' : '½') + '</small>' : '') + '</td><td>' + UI.esc(L.t(h)) + '</td></tr>').join('') + '</table><div class="note">' + UI.esc(L.t('gamepad')) + '</div>';
+    const html = '<table class="st">' + rows.map(([id, h]) => '<tr><td>' + UI.esc(L.t('m_' + id)) + (M[id] ? ' <small style="color:#889">' + M[id].s + '/' + M[id].a + '/' + M[id].r + 'f · ' + (M[id].pts >= 1 ? 'IPPON' : '½') + '</small>' : '') + '</td><td>' + UI.esc(L.t(h)) + '</td></tr>').join('') + '</table><div class="note">' + UI.esc(L.t('feel')) + '<br>' + UI.esc(L.t('gamepad')) + '</div>';
     UI.panel({ title: L.t('moveList'), wide: true, back, items: [{ t: 'html', html }, { label: L.t('back'), on: back }] });
   }
 
@@ -980,7 +984,7 @@
   function runArcade(fid, diff) {
     const run = { fid, diff, idx: 0, score: 0, cont: 0 };
     const nextFight = () => {
-      const oid = F.OPPONENTS[run.idx], me = playerDef(fid), op = oppDef(oid, fid);
+      const card = F.ladder(fid), oid = card[run.idx], me = playerDef(fid), op = oppDef(oid, fid);
       vsScreen(me, op, L.t('bout') + ' ' + (run.idx + 1) + '/8', () => fight());
       function fight() {
         const lvl = Math.min(4.4, diff + run.idx * 0.2);
@@ -1063,7 +1067,8 @@
   function kumiteBracket() {
     const T = S.data.kumite; if (!T) return mainMenu();
     setScene(Menu);
-    const rows = F.OPPONENTS.map((id, i) => {
+    const card = F.ladder(T.fighter);
+    const rows = card.map((id, i) => {
       const d = F.BY_ID[id], cls = i < T.idx ? 'done' : i === T.idx ? 'cur' : 'lock';
       return '<div class="rung ' + cls + '" data-i="' + i + '"><canvas width="24" height="24"></canvas><span>' + (i + 1) + '. ' + UI.esc(i <= T.idx || S.data.unlocked.fighters.includes(id) ? d.name : '? ? ?') + ' <small style="color:#889">' + UI.esc(stageName(i)) + '</small></span></div>';
     }).join('');
@@ -1071,13 +1076,13 @@
       { t: 'html', html: '<div class="ladder">' + rows + '</div>' },
       { t: 'row', items: [{ label: L.t('start'), cls: 'half', on: () => kumiteFight() }, { label: L.t('back'), cls: 'half', on: mainMenu }] }] });
     p.querySelectorAll('.rung canvas').forEach((cv, i) => {
-      const id = F.OPPONENTS[i], fc = useArt() && ART.face(id, 64);
+      const id = card[i], fc = useArt() && ART.face(id, 64);
       if (fc) { cv.width = cv.height = 64; cv.className = 'face'; cv.getContext('2d').drawImage(fc, 0, 0); } else cv.getContext('2d').drawImage(thumb(F.BY_ID[id], 24), 0, 0);
     });
     if (ART) ART.setBg('a:' + (T.idx >= 7 ? 'final' : 'pit'));
   }
   function kumiteFight() {
-    const T = S.data.kumite, oid = F.OPPONENTS[T.idx], me = playerDef(T.fighter), op = oppDef(oid, T.fighter);
+    const T = S.data.kumite, card = F.ladder(T.fighter), oid = card[Math.max(0, Math.min(card.length - 1, T.idx))], me = playerDef(T.fighter), op = oppDef(oid, T.fighter);
     const lvl = Math.min(4.6, T.diff + T.idx * 0.25), arena = T.idx === 7 ? 'final' : 'pit';
     vsScreen(me, op, stageName(T.idx), () => {
       let sc;
@@ -1147,7 +1152,7 @@
   function runSurvival(fid, diff) {
     const run = { wins: 0, hp: 1, score: 0, last: null };
     const next = () => {
-      const pool = F.OPPONENTS.filter(x => x !== run.last); const oid = pool[rnd(pool.length)]; run.last = oid;
+      const pool = ['kai'].concat(F.OPPONENTS).filter(x => x !== fid && x !== run.last); const oid = pool[rnd(pool.length)]; run.last = oid;
       const me = playerDef(fid), op = oppDef(oid, fid), lvl = Math.min(4.6, diff + run.wins * 0.15);
       vsScreen(me, op, L.t('survival') + ' ' + (run.wins + 1), () => {
         let sc;
@@ -1173,6 +1178,7 @@
 
   /* ================= VERSUS ================= */
   function runVersus(a, b, rules, arena) {
+    if (a === b) { const ids = ['kai'].concat(F.OPPONENTS); b = ids[(Math.max(0, ids.indexOf(a)) + 1) % ids.length]; }
     const pa = playerDef(a), pb = oppDef(b, a);
     const go = () => vsScreen(pa, pb, L.t('versus'), () => {
       let sc;

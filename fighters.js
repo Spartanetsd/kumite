@@ -43,6 +43,27 @@
   ];
   const BY_ID = {}; ROSTER.forEach(f => BY_ID[f.id] = f);
   const OPPONENTS = ['malone', 'mori', 'sungho', 'oyama', 'lin', 'krit', 'moreau', 'han'];
+  // strength order used when the player IS one of the eight and must be replaced
+  const RANK = { malone: 0, mori: 1, kai: 2, sungho: 3, oyama: 4, lin: 5, krit: 6, moreau: 7, han: 8 };
+
+  // Eight unique opponents. Never the fighter you are playing.
+  // Kai (the student) is not on the card, so he fills the empty slot when you enter as a master.
+  function ladder(playerId) {
+    const ids = OPPONENTS.filter(id => id !== playerId);
+    if (playerId && OPPONENTS.indexOf(playerId) >= 0) {
+      ids.push('kai');
+      ids.sort((a, b) => (RANK[a] || 0) - (RANK[b] || 0));
+    }
+    return ids;
+  }
+  // Resolve a bout opponent. A same-id request is refused — no mirror clones, no "fights himself".
+  function opponent(id, mine) {
+    if (id && mine && id === mine) {
+      const alt = ladder(mine).find(x => x !== mine);
+      return BY_ID[alt] || BY_ID.kai;
+    }
+    return BY_ID[id];
+  }
 
   // belt colours by rank index (white..black)
   const BELTS = ['#f2f2ea', '#f0d020', '#f08420', '#28a040', '#2856c8', '#7a4a22', '#141414'];
@@ -62,5 +83,5 @@
     return d;
   }
 
-  K.Fighters = { ROSTER, BY_ID, OPPONENTS, BELTS, withBelt, altColors };
+  K.Fighters = { ROSTER, BY_ID, OPPONENTS, RANK, ladder, opponent, BELTS, withBelt, altColors };
 })(window.K88 = window.K88 || {});

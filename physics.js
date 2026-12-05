@@ -1,8 +1,8 @@
 /* KUMITE '88 — physics.js : movement integration, gravity, push boxes, geometry tests */
 'use strict';
 (function (K) {
-  const G = 0.25;            // gravity px/frame^2
-  const JUMP_V = 4.15;       // initial jump velocity
+  const G = 0.31;            // snappier arc, same peak height
+  const JUMP_V = 4.55;       // initial jump velocity
   const STAGE_HALF = 170;    // stage is [-170, 170] around center
 
   function integrate(f) {

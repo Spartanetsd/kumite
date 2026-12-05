@@ -5,7 +5,7 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   UI.esc = esc;
   UI.init = function () { UI.root = document.getElementById('ui'); };
-  UI.clear = function () { UI.root.innerHTML = ''; UI.items = []; UI.fi = 0; UI.back = null; UI.custom = null; };
+  UI.clear = function () { UI.root.innerHTML = ''; UI.items = []; UI.fi = 0; UI.back = null; UI.custom = null; document.body.classList.remove('panel'); };
   UI.hidden = () => !UI.root.firstChild;
   UI.sound = n => K.Audio.sfx(n);
 
@@ -60,6 +60,7 @@
     UI.back = o.back || null; UI.custom = o.nav || null;
     UI.lockUntil = Date.now() + (o.lock || 180);
     if (UI.items.length) setFocus(o.focus || 0, true);
+    document.body.classList.add('panel');
     return p;
   };
   UI.nav = function (n) {

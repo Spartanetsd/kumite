@@ -44,7 +44,7 @@
       this.hitstop = 0; this.blockAge = 99; this.counterWin = 0; this.combo = 0; this.feintWin = 0;
       this.buf = null; this.stun = 0; this.lastPose = 'stance'; this.from = null; this.fromT = 0;
       this.prevTip = null; this.moveSerial = (this.moveSerial || 0); this.autoKick = false; this.flash = 0;
-      this.script = null;
+      this.script = null; this.walkV = 0; this.walkPhase = 0; this.wantDash = 0; this.dirHist = []; this._zone = 0; this._tap = null;
     }
     get fwd() { return this.face; }
     free() { return this.state === 'idle' || this.state === 'walk' || this.state === 'crouch' || this.state === 'block' || this.state === 'cblock' || (this.state === 'land' && this.t > 3); }
@@ -63,7 +63,18 @@
       const tw = (from, to, dur) => { a = from; b = to; k = Math.min(1, t / dur); };
       switch (st) {
         case 'idle': { const c = (t % 80) / 40; a = 'stance'; b = 'stance2'; k = c < 1 ? c : 2 - c; if (this.from) { a = this.from; b = 'stance'; k = Math.min(1, t / 5); if (k >= 1) this.from = null; } break; }
-        case 'walk': { const seq = ['walk1', 'walk2', 'walk3', 'walk4']; const sp = 7, n = Math.floor(t / sp), ph = (t % sp) / sp; let i = n % 4, j = (n + 1) % 4; if (this.walkDir < 0) { i = 3 - i; j = (i + 3) % 4; } a = seq[i]; b = seq[j]; k = ph; break; }
+        case 'walk': case 'dash': {
+          if (st === 'dash' && this.dashDir < 0) {
+            if (t < 3) tw('stance', 'dodge', 3); else if (t < 9) { a = b = 'dodge'; } else { a = 'dodge'; b = 'stance'; k = Math.min(1, (t - 9) / 5); }
+            break;
+          }
+          const seq = ['walk1', 'walk2', 'walk3', 'walk4'];
+          const ph = this.walkPhase || 0, n = Math.floor(ph);
+          let i = ((n % 4) + 4) % 4, j = (i + 1) % 4;
+          if ((this.walkDir || 1) < 0) { i = 3 - i; j = (i + 3) % 4; }
+          a = seq[i]; b = seq[j]; k = ph - n;
+          break;
+        }
         case 'crouch': tw(this.from || 'stance', 'crouch', 4); break;
         case 'cblock': tw('crouch', 'lblock', 3); break;
         case 'block': tw('stance', 'block', 3); break;
@@ -149,7 +160,7 @@
       return null;
     }
     doAction(act, m, dirs) {
-      if (act === 'dodge') { this.state = 'dodge'; this.t = 0; this.vx = -this.face * 2.6; if (this.rules.stamina) this.st = Math.max(0, this.st - 8); m.emit('dodge', { f: this }); return; }
+      if (act === 'dodge') { this.state = 'dodge'; this.t = 0; this.vx = -this.face * 3.35; this.walkV = 0; if (this.rules.stamina) this.st = Math.max(0, this.st - 6); m.emit('dodge', { f: this }); return; }
       if (act === 'jumpkick') { this.jump(m, dirs, true); return; }
       this.startMove(act, m);
     }
@@ -163,28 +174,95 @@
     step(inp, m, opp) {
       if (this.flash > 0) this.flash--;
       if (this.hitstop > 0) { this.hitstop--; return; }
-      this.t++; if (this.blockAge < 99) this.blockAge++;
+      this.t++; this.life = (this.life || 0) + 1; if (this.blockAge < 99) this.blockAge++;
       if (this.counterWin > 0) this.counterWin--;
       if (this.feintWin > 0) this.feintWin--;
       const spd = this.speedMul();
       const dirs = inp || { l: 0, r: 0, u: 0, d: 0 };
-      const fwd = this.face > 0 ? dirs.r : dirs.l, back = this.face > 0 ? dirs.l : dirs.r;
-      // buffer presses
+      const ax = inp && typeof inp.ax === 'number' ? inp.ax : ((dirs.r ? 1 : 0) - (dirs.l ? 1 : 0));
+      const ay = inp && typeof inp.ay === 'number' ? inp.ay : ((dirs.d ? 1 : 0) - (dirs.u ? 1 : 0));
+      const local = Math.max(-1, Math.min(1, ax * this.face)); // +1 = toward the opponent
+      const crouchHold = ay > 0.68;
+      // direction memory: a stick that arrives a few frames early or late still counts
+      this.dirHist = this.dirHist || [];
+      this.dirHist.push({ l: ax < -0.26 ? 1 : 0, r: ax > 0.26 ? 1 : 0, u: dirs.u || ay < -0.74 ? 1 : 0, d: dirs.d || ay > 0.46 ? 1 : 0 });
+      if (this.dirHist.length > 10) this.dirHist.shift();
+      const remembered = btn => {
+        const hist = this.dirHist;
+        for (let i = hist.length - 1; i >= 0; i--) {
+          const d = hist[i], f = this.face > 0 ? d.r : d.l, b = this.face > 0 ? d.l : d.r;
+          if (btn === 'P' && (d.d || f)) return d;
+          if (btn === 'K' && (d.d || d.u || f || b)) return d;
+        }
+        return hist[hist.length - 1] || { l: 0, r: 0, u: 0, d: 0 };
+      };
+      // double-tap the rim (or a key) to dash. Only a real player — the AI must not dash off its own footwork.
+      if (inp && typeof inp.ax === 'number') {
+        let zone = this._zone || 0;
+        if (!zone) { if (local > 0.78) zone = 1; else if (local < -0.78) zone = -1; }
+        else if (zone > 0 && local < 0.4) zone = 0;
+        else if (zone < 0 && local > -0.4) zone = 0;
+        if (zone && zone !== this._zone) {
+          if (this._tap && this._tap.d === zone && this.life - this._tap.at <= 18 && this.life - this._tap.at >= 3) this.wantDash = zone;
+          this._tap = { d: zone, at: this.life };
+        }
+        this._zone = zone;
+        if (this.wantDash && this._tap && this.life - this._tap.at > 14) this.wantDash = 0;
+      } else this.wantDash = 0;
+      // buffer presses. If the stick is still travelling, wait a few frames for the direction.
       if (inp && !this.script) {
         let b = null;
         if (inp.cmd) b = { cmd: inp.cmd };
         else if (inp.pD) b = { a: 'dodge' };
         else if (inp.pP) b = { btn: 'P' };
         else if (inp.pK) b = { btn: 'K' };
-        if (b) { b.age = 0; b.dirs = { l: dirs.l, r: dirs.r, u: dirs.u, d: dirs.d }; this.buf = b; }
-        else if (this.buf && ++this.buf.age > 7) this.buf = null;
+        if (b) {
+          b.age = 0; b.dirs = remembered(b.btn || 'D');
+          const mag = Math.hypot(ax, ay), digital = dirs.l || dirs.r || dirs.u || dirs.d;
+          b.wait = (!b.cmd && !b.a && mag > 0.14 && mag < 0.52 && !digital) ? 5 : 0;
+          this.buf = b;
+        } else if (this.buf) {
+          if (this.buf.wait > 0) {
+            this.buf.dirs = remembered(this.buf.btn || 'D');
+            const mag = Math.hypot(ax, ay);
+            if (dirs.l || dirs.r || dirs.u || dirs.d || mag > 0.52 || mag < 0.12 || --this.buf.wait <= 0) this.buf.wait = 0;
+          }
+          if (++this.buf.age > 12) this.buf = null;
+        }
       }
+      const tryAct = () => {
+        const bb = this.buf;
+        if (!bb || bb.wait > 0) return false;
+        const id = bb.a || bb.cmd || this.resolveButton(bb.btn, bb.dirs);
+        if (!id || id === 'block') return false;
+        this.buf = null; this.doAction(id, m, bb.dirs); return true;
+      };
+      this._cancel = tryAct;
       // stamina regen
       if (this.rules.stamina) {
-        const rg = this.state === 'idle' ? 0.24 : this.state === 'walk' ? 0.16 : this.state === 'crouch' ? 0.3 : (this.state === 'down' || this.state === 'getup') ? 0.35 : 0;
+        const rg = this.state === 'idle' ? 0.24 : this.state === 'walk' || this.state === 'dash' ? 0.12 : this.state === 'crouch' ? 0.3 : (this.state === 'down' || this.state === 'getup') ? 0.35 : this.state === 'block' ? 0.18 : 0;
         this.st = Math.min(this.stMax, this.st + rg * (this.def.rec || 1));
       }
       if (this.script) { this.runScript(m); PH.integrate(this); return; }
+
+      const wsBase = (this.def.walk || 1) * (this.tired() ? 0.78 : 1);
+      const slide = scale => {
+        const curve = v => { const dz = 0.12; if (v < dz) return 0; const t = (v - dz) / (1 - dz); return t < 0.55 ? t * 0.55 : 0.30 + (t - 0.55) / 0.45 * 0.70; };
+        let target = (curve(Math.max(0, local)) * 1.18 - curve(Math.max(0, -local)) * 0.98) * wsBase * (scale || 1);
+        if (opp && target > 0) {
+          const gap = Math.abs(opp.x - this.x) - (this.hw + opp.hw);
+          if (gap < 11) target *= Math.max(0.18, gap / 11);
+        }
+        const cur = this.walkV || 0, rate = Math.abs(target) >= Math.abs(cur) ? 0.42 : 0.55;
+        let nv = cur + Math.max(-rate, Math.min(rate, target - cur));
+        if (Math.abs(nv) < 0.03 && Math.abs(target) < 0.03) nv = 0;
+        this.walkV = nv; this.x += this.face * nv;
+        const adv = 0.22 + Math.abs(nv) * 0.72;
+        const prevPh = this.walkPhase || 0; this.walkPhase = prevPh + adv;
+        if (Math.abs(nv) > 0.25 && Math.floor(this.walkPhase / 2) !== Math.floor(prevPh / 2)) m.emit('step', { f: this });
+        this.walkDir = nv >= 0 ? 1 : -1;
+        return nv;
+      };
 
       switch (this.state) {
         case 'attack': {
@@ -196,7 +274,7 @@
             m.emit('feint', { f: this }); break;
           }
           // combo chain on hit confirm
-          if (this.hitConfirmed && this.buf && this.mt >= mv.aStart && this.mt < mv.aEnd + 12 && mv.chain) {
+          if (this.hitConfirmed && this.buf && !this.buf.wait && this.mt >= mv.aStart && this.mt < mv.aEnd + 12 && mv.chain) {
             const id = this.buf.cmd || this.resolveButton(this.buf.btn, this.buf.dirs);
             if (id && mv.chain.includes(id)) { this.buf = null; this.combo++; this.startMove(id, m); m.emit('chain', { f: this, n: this.combo + 1 }); break; }
           }
@@ -208,20 +286,20 @@
             if (!this.air) { this.state = 'land'; this.t = 0; this.landLag = 8; m.emit('land', { f: this }); }
           } else if (this.mt >= mv.total + (this.whiffLag || 0)) {
             this.whiffLag = 0;
-            this.state = mv.end === 'crouch' && dirs.d ? 'crouch' : 'idle'; this.t = 0; this.from = mv.end || 'stance'; this.move = null; this.combo = 0;
+            this.state = mv.end === 'crouch' && crouchHold ? 'crouch' : 'idle'; this.t = 0; this.from = mv.end || 'stance'; this.move = null; this.combo = 0;
             if (this.state === 'crouch') this.from = 'crouch';
           }
           break;
         }
         case 'prejump':
-          if (this.t >= 6) {
+          if (this.t >= 4) {
             this.state = 'air'; this.t = 0; this.air = true; this.vy = PH.JUMP_V; this.h = 0.1;
-            this.vx = this.jdir * 1.7 * this.face; m.emit('jump', { f: this });
+            this.vx = this.jdir * 1.85 * this.face; m.emit('jump', { f: this });
           }
           break;
         case 'air':
           if (this.autoKick && this.vy < 1.6) { this.autoKick = false; this.startMove('jk', m); break; }
-          if (this.buf && (this.buf.btn || this.buf.cmd)) {
+          if (this.buf && !this.buf.wait && (this.buf.btn || this.buf.cmd)) {
             let id = this.buf.cmd || this.resolveButton(this.buf.btn, this.buf.dirs);
             if (id === 'rh' || id === 'fk' || id === 'bk' || id === 'sw') id = 'jk';
             if (id === 'jab' || id === 'gyk' || id === 'lp') id = 'ap';
@@ -229,7 +307,19 @@
           }
           break;
         case 'land': if (this.t >= (this.landLag || 5)) { this.state = 'idle'; this.t = 0; this.from = 'crouch'; this.landLag = 5; } break;
-        case 'dodge': if (this.t >= 22) { this.state = 'idle'; this.t = 0; this.from = 'stance'; } break;
+        case 'dash': {
+          const burst = (this.t < 7 ? 3.15 : 1.4) * Math.min(1.12, wsBase);
+          this.walkV = this.dashDir * burst; this.x += this.face * this.walkV;
+          this.walkPhase = (this.walkPhase || 0) + 1.2; this.walkDir = this.dashDir;
+          if (this.t > 3 && tryAct()) break;
+          if (this.t > 3 && inp && (inp.B || inp.cmd === 'block')) { this.state = crouchHold ? 'cblock' : 'block'; this.t = 0; this.blockAge = 0; this.walkV *= 0.25; break; }
+          if (this.t >= 12) { this.state = 'idle'; this.t = 0; this.from = this.dashDir < 0 ? 'dodge' : 'stance'; this.walkV *= 0.3; }
+          break;
+        }
+        case 'dodge':
+          if (this.t > 8 && this._cancel && this._cancel()) break;
+          if (this.t >= 16) { this.state = 'idle'; this.t = 0; this.from = 'stance'; }
+          break;
         case 'feint': if (this.t >= 7) { this.state = 'idle'; this.t = 0; this.from = 'feint'; } break;
         case 'hit': if (this.t >= this.stun) { this.state = 'idle'; this.t = 0; this.from = this.hitHigh ? 'hith' : 'hitm'; } break;
         case 'blockstun': if (this.t >= this.stun) { this.state = this.crouchBlock ? 'cblock' : 'block'; this.t = 3; } break;
@@ -238,35 +328,42 @@
         case 'down': if (this.t >= 34 && !this.stayDown) { this.state = 'getup'; this.t = 0; } break;
         case 'getup': if (this.t >= 20) { this.state = 'idle'; this.t = 0; this.from = 'stance'; } break;
       }
-      // free actions
+      // free actions: walk speed follows the stick, block can creep, dash on a double tap
       if (this.free() && m.canAct) {
-        let acted = false;
-        const bb = this.buf;
-        if (bb) {
-          const id = bb.a || bb.cmd || this.resolveButton(bb.btn, bb.dirs);
-          if (id) { this.buf = null; if (id === 'block') { /* held via cmd */ } else { this.doAction(id, m, bb.dirs); acted = true; } }
+        let acted = tryAct();
+        if (!acted && this.wantDash) {
+          this.dashDir = this.wantDash > 0 ? 1 : -1; this.wantDash = 0;
+          this.state = 'dash'; this.t = 0; this.from = this.curPoseName || 'stance';
+          m.emit('dash', { f: this, dir: this.dashDir });
+          acted = true;
         }
         if (!acted) {
           const wantBlock = inp && (inp.B || inp.cmd === 'block');
           const prev = this.state;
           if (wantBlock) {
-            const ns = dirs.d ? 'cblock' : 'block';
+            const ns = crouchHold ? 'cblock' : 'block';
             if (prev !== 'block' && prev !== 'cblock') this.blockAge = 0;
             if (prev !== ns) { this.state = ns; this.t = 0; }
-          } else if (dirs.u && !this.air) { this.jump(m, dirs, false); }
-          else if (dirs.d) { if (prev !== 'crouch') { this.from = this.curPoseName; this.state = 'crouch'; this.t = 0; } }
-          else if (fwd || back) {
-            if (prev !== 'walk') { this.state = 'walk'; this.t = 0; }
-            const ws = (this.def.walk || 1) * (this.tired() ? 0.75 : 1);
-            this.walkDir = fwd ? 1 : -1;
-            this.x += this.face * (fwd ? 1.15 : -0.95) * ws;
-            if (this.t % 14 === 0) m.emit('step', { f: this });
-          } else if (prev !== 'idle') {
-            this.from = prev === 'crouch' ? 'crouch' : prev === 'block' ? 'block' : prev === 'cblock' ? 'lblock' : prev === 'walk' ? null : this.curPoseName;
-            if (prev === 'land') this.from = 'crouch';
-            this.state = 'idle'; this.t = 0;
+            if (!crouchHold) slide(0.62); else this.walkV *= 0.4;
+          } else if ((dirs.u || ay < -0.74) && !this.air) { this.walkV = 0; this.jump(m, dirs, false); }
+          else if (crouchHold) {
+            if (prev !== 'crouch') { this.from = this.curPoseName; this.state = 'crouch'; this.t = 0; }
+            this.walkV *= 0.45;
+          } else {
+            const nv = slide(1);
+            if (Math.abs(nv) > 0.08) { if (prev !== 'walk') { this.state = 'walk'; this.t = 0; } }
+            else if (prev !== 'idle') {
+              this.from = prev === 'crouch' ? 'crouch' : prev === 'block' ? 'block' : prev === 'cblock' ? 'lblock' : prev === 'walk' || prev === 'dash' ? null : this.curPoseName;
+              if (prev === 'land') this.from = 'crouch';
+              this.state = 'idle'; this.t = 0;
+            }
           }
         }
+      } else if (this.state !== 'dash') this.walkV = (this.walkV || 0) * 0.4;
+      if (this.air && (this.state === 'air' || (this.state === 'attack' && this.move && this.move.air))) {
+        this.vx += local * 0.07;
+        const cap = 2.15, along = this.vx * this.face;
+        if (along > cap) this.vx = this.face * cap; else if (along < -cap) this.vx = -this.face * cap;
       }
       const ev = PH.integrate(this);
       if (ev === 'land' && this.state === 'air') { this.state = 'land'; this.t = 0; this.landLag = 5; m.emit('land', { f: this }); }
@@ -278,7 +375,7 @@
       if (s.type === 'walkto') {
         const d = s.x - this.x;
         if (Math.abs(d) < 1.2) { this.x = s.x; this.script = null; this.state = s.then || 'ready'; this.t = 0; }
-        else { this.state = 'walk'; this.walkDir = Math.sign(d) === this.face ? 1 : -1; this.x += Math.sign(d) * 1.2; if (this.t % 14 === 0) m.emit('step', { f: this }); }
+        else { this.state = 'walk'; this.walkDir = Math.sign(d) === this.face ? 1 : -1; this.x += Math.sign(d) * 1.2; this.walkPhase = (this.walkPhase || 0) + 0.85; if (Math.floor(this.walkPhase) % 2 === 0 && this.t % 8 === 0) m.emit('step', { f: this }); }
       } else if (s.type === 'hold') { if (s.state && this.state !== s.state) { this.state = s.state; this.t = 0; } }
     }
 

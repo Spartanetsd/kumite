@@ -108,7 +108,9 @@ table.st td:last-child { text-align: right; color: var(--gold); }
 /* ---------- touch controls ---------- */
 #touch { position: absolute; inset: 0; display: none; touch-action: none; }
 body.ingame.touch #touch { display: block; }
+body.panel #touch { visibility: hidden; pointer-events: none; }
 .t-stick { position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background: radial-gradient(circle, rgba(255,255,255,.10), rgba(255,255,255,.03) 70%); opacity: var(--ta); }
+.t-stick::after { content: ""; position: absolute; inset: 18%; border-radius: 50%; border: 1px dashed rgba(255,255,255,.28); pointer-events: none; }
 .t-stick.on { opacity: calc(var(--ta) + .2); }
 .t-knob { position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff9a8a, #d0201a 60%, #600 100%); box-shadow: 0 2px 6px rgba(0,0,0,.6); pointer-events: none; }
 .t-dir { position: absolute; transform: translate(-50%, -50%); font-size: 9px; color: #fff; text-shadow: 0 0 3px #000; pointer-events: none; font-weight: 700; }

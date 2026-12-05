@@ -7,7 +7,7 @@
     p2: { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], punch: ['Comma', 'Numpad1'], kick: ['Period', 'Numpad2'], block: ['Slash', 'Numpad3'], dodge: ['KeyM', 'Numpad0'] }
   };
   const I = { keys: null, held: new Set(), latch: new Set(), tlatch: [{}, {}], touch: [blank(), blank()], prev: [{}, {}], listeners: [], rebinding: null, versus: false, padPrev: [{}, {}], padNav: {}, enabled: true };
-  function blank() { return { l: 0, r: 0, u: 0, d: 0, P: 0, K: 0, B: 0, D: 0, rs: null }; }
+  function blank() { return { l: 0, r: 0, u: 0, d: 0, P: 0, K: 0, B: 0, D: 0, rs: null, ax: 0, ay: 0, stick: false }; }
   I.on = fn => I.listeners.push(fn);
   const nav = (n, src) => I.listeners.forEach(f => f(n, src));
 
@@ -37,19 +37,29 @@
         nav('any', 'k');
       }
       I.held.add(e.code); I.latch.add(e.code);
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') I.lrEdge = -1;
+      else if (e.code === 'ArrowRight' || e.code === 'KeyD') I.lrEdge = 1;
+      else if (e.code === 'ArrowUp' || e.code === 'KeyW') I.udEdge = -1;
+      else if (e.code === 'ArrowDown' || e.code === 'KeyS') I.udEdge = 1;
     } else I.held.delete(e.code);
     if (GAME_CODES().has(e.code) || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   }
 
   /* ---------- gamepads ---------- */
   function pads() { try { return Array.from(navigator.getGamepads ? navigator.getGamepads() : []).filter(Boolean); } catch (e) { return []; } }
+  function shapeAxis(v) { const dz = 0.15, a = Math.abs(v); if (a < dz) return 0; return Math.sign(v) * Math.min(1, (a - dz) / (1 - dz)); }
   function padState(gp) {
     const b = i => gp.buttons[i] && (gp.buttons[i].pressed || gp.buttons[i].value > 0.5);
-    const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0;
+    const rawX = gp.axes[0] || 0, rawY = gp.axes[1] || 0;
+    let ax = shapeAxis(rawX), ay = shapeAxis(rawY);
+    if (b(14) || b(15)) ax = (b(15) ? 1 : 0) - (b(14) ? 1 : 0);
+    if (b(12) || b(13)) ay = (b(13) ? 1 : 0) - (b(12) ? 1 : 0);
     return {
-      l: b(14) || ax < -0.45, r: b(15) || ax > 0.45, u: b(12) || ay < -0.55, d: b(13) || ay > 0.55,
+      l: ax < -0.26, r: ax > 0.26, u: ay < -0.74, d: ay > 0.46,
+      navL: ax < -0.45, navR: ax > 0.45, navU: ay < -0.45, navD: ay > 0.45,
       P: b(2), K: b(0), B: b(3) || b(4) || b(5) || b(6) || b(7), D: b(1), start: b(9), back: b(8),
-      rs: Math.hypot(gp.axes[2] || 0, gp.axes[3] || 0) > 0.5 ? Math.atan2(-(gp.axes[3] || 0), gp.axes[2] || 0) : null
+      rs: Math.hypot(gp.axes[2] || 0, gp.axes[3] || 0) > 0.5 ? Math.atan2(-(gp.axes[3] || 0), gp.axes[2] || 0) : null,
+      ax, ay, stick: Math.hypot(rawX, rawY) > 0.18 || b(12) || b(13) || b(14) || b(15)
     };
   }
   I.pollPads = function () {
@@ -58,7 +68,7 @@
     if (ps[0]) {
       const s = padState(ps[0]), p = I.padNav;
       const edge = (k, n) => { if (s[k] && !p[k]) nav(n, 'p'); };
-      edge('u', 'up'); edge('d', 'down'); edge('l', 'left'); edge('r', 'right'); edge('K', 'ok'); edge('D', 'back'); edge('start', 'pause');
+      edge('navU', 'up'); edge('navD', 'down'); edge('navL', 'left'); edge('navR', 'right'); edge('K', 'ok'); edge('D', 'back'); edge('start', 'pause');
       if ((s.K || s.start || s.P) && !(p.K || p.start || p.P)) nav('any', 'p');
       I.padNav = s;
     }
@@ -83,12 +93,27 @@
     const has = a => kb[a].some(hk) || (!I.versus && i === 0 && I.keys.p2[a].some(hk));
     if (I.enabled) {
       o.u = has('up'); o.d = has('down'); o.l = has('left'); o.r = has('right'); o.P = has('punch'); o.K = has('kick'); o.B = has('block'); o.D = has('dodge');
+      if (o.l && o.r) { if (I.lrEdge > 0) o.l = false; else o.r = false; }
+      if (o.u && o.d) { if (I.udEdge > 0) o.u = false; else o.d = false; }
+      o.ax = (o.r ? 1 : 0) - (o.l ? 1 : 0); o.ay = (o.d ? 1 : 0) - (o.u ? 1 : 0);
       const ps = pads(), gp = I.versus ? ps[i] : (i === 0 ? ps[0] : null);
-      if (gp) { const s = padState(gp); for (const k of ['l', 'r', 'u', 'd', 'P', 'K', 'B', 'D']) o[k] = o[k] || s[k]; if (s.rs !== null) o.rs = s.rs; }
-      const t = I.touch[i], tl = I.tlatch[i]; for (const k of ['l', 'r', 'u', 'd', 'P', 'K', 'B', 'D']) o[k] = !!(o[k] || t[k] || tl[k]); if (t.rs !== null && t.rs !== undefined) o.rs = t.rs;
+      if (gp) {
+        const s = padState(gp);
+        for (const k of ['l', 'r', 'u', 'd', 'P', 'K', 'B', 'D']) o[k] = o[k] || s[k];
+        if (s.stick) { o.ax = s.ax; o.ay = s.ay; o.stick = true; }
+        if (s.rs !== null) o.rs = s.rs;
+      }
+      const t = I.touch[i], tl = I.tlatch[i];
+      for (const k of ['l', 'r', 'u', 'd', 'P', 'K', 'B', 'D']) o[k] = !!(o[k] || t[k] || tl[k]);
+      if (t.stick) { o.ax = t.ax; o.ay = t.ay; o.stick = true; }
+      if (t.rs !== null && t.rs !== undefined) o.rs = t.rs;
+      if (o.stick) {
+        if (o.l && o.r) { o.l = o.ax < -0.2; o.r = o.ax > 0.2; }
+        if (o.u && o.d) { o.u = o.ay < -0.2; o.d = o.ay > 0.2; }
+      }
     }
     const pv = I.prev[i];
-    const out = { l: +o.l, r: +o.r, u: +o.u, d: +o.d, P: +o.P, K: +o.K, B: +o.B, D: +o.D, pP: o.P && !pv.P, pK: o.K && !pv.K, pB: o.B && !pv.B, pD: o.D && !pv.D, cmd: null };
+    const out = { l: +o.l, r: +o.r, u: +o.u, d: +o.d, ax: o.ax || 0, ay: o.ay || 0, P: +o.P, K: +o.K, B: +o.B, D: +o.D, pP: o.P && !pv.P, pK: o.K && !pv.K, pB: o.B && !pv.B, pD: o.D && !pv.D, cmd: null };
     // right stick (gamepad or touch dual) -> 1984-style command
     const cmd = stickCmd(o.rs === undefined ? null : o.rs, face || 1, air);
     if (cmd === 'block') { out.B = 1; if (pv.rcmd !== 'block') out.pB = 1; }
@@ -121,7 +146,8 @@
       const L = K.L;
       const stick = (side, player, kind) => {
         const base = mk('t-stick ' + (kind === 'r' ? 't-rstick' : ''));
-        const sz = Math.round((kind === 'r' ? 118 : 124) * S * (opts.small ? 0.82 : 1));
+        const H = window.innerHeight || 400;
+        const sz = Math.round((kind === 'r' ? 118 : (H < 360 ? 112 : 132)) * S * (opts.small ? 0.82 : 1));
         base.style.width = base.style.height = sz + 'px';
         const knob = document.createElement('div'); knob.className = 't-knob'; base.appendChild(knob);
         if (kind === 'r') {
@@ -150,7 +176,8 @@
         const st = stick('left', 0, 'l'); st.base.style.left = (ex + sl) + 'px'; st.base.style.bottom = by + 'px';
         if (this.mode === 'dual') { const rs = stick('right', 0, 'r'); rs.base.style.right = (ex + sr) + 'px'; rs.base.style.bottom = by + 'px'; }
         else {
-          const bs = Math.round(70 * S), gap = Math.round(10 * S), r0 = ex + sr;
+          const H = window.innerHeight || 400;
+          const bs = Math.round((H < 360 ? 60 : H < 450 ? 74 : 80) * S), gap = Math.round((H < 360 ? 8 : 12) * S), r0 = ex + sr;
           [['kick', 'b_kick', 't-k', 0, 0], ['punch', 'b_punch', 't-p', 1, 0.15], ['dodge', 'b_dodge', 't-d', 0, 1], ['block', 'b_block', 't-b', 1, 1.15]].forEach(([id, lk, cls, cx, cy]) => {
               const o = btn(id, L.t(lk), cls, 0); o.el.style.width = o.el.style.height = bs + 'px';
               o.el.style.right = (r0 + cx * (bs + gap)) + 'px'; o.el.style.bottom = (by + cy * (bs + gap)) + 'px';
@@ -172,20 +199,35 @@
     },
     findBtn(x, y) {
       let best = null, bd = 1e9;
-      for (const e of this.elems) { if (e.type !== 'btn') continue; const r = e.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, d = Math.hypot(x - cx, y - cy); if (d < r.width * 0.78 && d < bd) { bd = d; best = e; } }
+      for (const e of this.elems) {
+        if (e.type !== 'btn') continue;
+        const r = e.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, d = Math.hypot(x - cx, y - cy);
+        if (d < r.width * 0.72 + 22 && d < bd) { bd = d; best = e; }
+      }
       return best;
     },
     setBtn(e, v) { const t = I.touch[e.player], key = { punch: 'P', kick: 'K', block: 'B', dodge: 'D' }[e.id]; t[key] = v ? 1 : 0; if (v) I.tlatch[e.player][key] = 1; e.el.classList.toggle('on', !!v); if (v) I.haptic(); },
     stickMove(p, x, y) {
       const e = p.e, r = e.base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
       let dx = (x - cx) / R, dy = (y - cy) / R; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
-      e.knob.style.transform = 'translate(' + (dx * R * 0.55) + 'px,' + (dy * R * 0.55) + 'px)';
+      // one-pole smooth so a shaky thumb walks instead of stuttering, without lagging a dash
+      e.fx = (e.fx === undefined ? dx : e.fx * 0.28 + dx * 0.72);
+      e.fy = (e.fy === undefined ? dy : e.fy * 0.28 + dy * 0.72);
+      dx = e.fx; dy = e.fy;
+      e.knob.style.transform = 'translate(' + (dx * R * 0.62) + 'px,' + (dy * R * 0.62) + 'px)';
       const t = I.touch[e.player];
-      if (e.type === 'stick') { t.l = dx < -0.38 ? 1 : 0; t.r = dx > 0.38 ? 1 : 0; t.u = dy < -0.58 ? 1 : 0; t.d = dy > 0.55 ? 1 : 0; }
-      else { const was = t.rs; t.rs = m > 0.45 ? Math.atan2(-dy, dx) : null; if (t.rs !== null && was === null) I.haptic(); }
+      const dz = 0.12, shape = v => { const a = Math.abs(v); if (a < dz) return 0; return Math.sign(v) * Math.min(1, (a - dz) / (1 - dz)); };
+      if (e.type === 'stick') {
+        const ax = shape(dx), ay = shape(dy);
+        t.stick = true; t.ax = ax; t.ay = ay;
+        t.l = ax < -0.26 ? 1 : 0; t.r = ax > 0.26 ? 1 : 0;
+        t.u = ay < -0.76 ? 1 : 0; t.d = ay > 0.46 ? 1 : 0;
+      }
+      else { const was = t.rs; t.rs = m > 0.42 ? Math.atan2(-dy, dx) : null; if (t.rs !== null && was === null) I.haptic(); }
     },
     down(ev) {
       if (!this.el) return;
+      try { this.el.setPointerCapture(ev.pointerId); } catch (e) { }
       const x = ev.clientX, y = ev.clientY;
       const b = this.findBtn(x, y);
       if (b) { this.ptrs.set(ev.pointerId, { b }); this.setBtn(b, 1); return; }
@@ -204,7 +246,7 @@
     up(ev) {
       const p = this.ptrs.get(ev.pointerId); if (!p) return; this.ptrs.delete(ev.pointerId);
       if (p.b) { if (![...this.ptrs.values()].some(q => q.b === p.b)) this.setBtn(p.b, 0); }
-      if (p.e) { const e = p.e, t = I.touch[e.player]; e.knob.style.transform = ''; e.base.classList.remove('on'); if (e.type === 'stick') { t.l = t.r = t.u = t.d = 0; } else t.rs = null; if (e.home) { e.base.style.left = e.home.left; e.base.style.right = e.home.right; e.base.style.bottom = e.home.bottom; } }
+      if (p.e) { const e = p.e, t = I.touch[e.player]; e.knob.style.transform = ''; e.base.classList.remove('on'); e.fx = e.fy = 0; if (e.type === 'stick') { t.l = t.r = t.u = t.d = 0; t.ax = 0; t.ay = 0; t.stick = false; } else t.rs = null; if (e.home) { e.base.style.left = e.home.left; e.base.style.right = e.home.right; e.base.style.bottom = e.home.bottom; } }
     },
     release() { for (const [id] of this.ptrs) this.up({ pointerId: id }); this.ptrs.clear(); for (const e of this.elems) if (e.type === 'btn') e.el.classList.remove('on'); }
   };
