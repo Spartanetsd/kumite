@@ -4,8 +4,10 @@
   const A = { ok: false, vMusic: 0.6, vSfx: 0.8, voice: true, cur: null };
   let ctx, master, mus, sfx, amb, delay, fb, noiseBuf, jaVoice = null, anyVoice = null;
 
+  let schedOn = false;
   function unlock() {
     try {
+      if (ctx && ctx.state === 'closed') ctx = null; // iOS may close a context after a long lock
       if (!ctx) {
         const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
         ctx = new AC();
@@ -18,10 +20,10 @@
         noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
         setVol(); A.ok = true;
-        setInterval(schedule, 25);
+        if (!schedOn) { schedOn = true; setInterval(schedule, 25); }
         if (window.speechSynthesis) { const pick = () => { const v = speechSynthesis.getVoices(); jaVoice = v.find(x => /^ja/i.test(x.lang)) || null; anyVoice = v[0] || null; }; pick(); speechSynthesis.onvoiceschanged = pick; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) { } }
       }
-      if (ctx.state !== 'running') ctx.resume();
+      if (ctx.state !== 'running') { const pr = ctx.resume(); if (pr && pr.catch) pr.catch(() => { }); }
     } catch (e) { A.ok = false; }
   }
   function setVol() { if (!ctx) return; mus.gain.value = A.vMusic * 0.55; sfx.gain.value = A.vSfx; amb.gain.value = 0.5; }
@@ -296,7 +298,7 @@
   }
 
   function suspend() { try { if (ctx && ctx.state === 'running') ctx.suspend(); if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { } }
-  function resume() { try { if (ctx && ctx.state !== 'running') ctx.resume(); } catch (e) { } }
+  function resume() { try { if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') { const pr = ctx.resume(); if (pr && pr.catch) pr.catch(() => { }); } } catch (e) { } }
 
   build();
   Object.assign(A, { unlock, setVol, play, stop, sfx: sfxPlay, speak, setAmbience, suspend, resume, TRACKS, state: () => (ctx ? ctx.state : 'none') });

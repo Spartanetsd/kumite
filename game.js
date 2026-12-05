@@ -1,8 +1,9 @@
 /* KUMITE '88 — game.js : boot, cabinet intro, scenes, game modes, progression */
 'use strict';
 (function (K) {
-  const VERSION = '1.2.0';
-  const L = K.L, S = K.Store, R = K.Render, A = K.Audio, I = K.Input, UI = K.UI, F = K.Fighters, AR = K.Arenas, SP = K.Sprites, ST = K.Stage;
+  const VERSION = '1.3.0';
+  const L = K.L, S = K.Store, R = K.Render, A = K.Audio, I = K.Input, UI = K.UI, F = K.Fighters, AR = K.Arenas, SP = K.Sprites, ST = K.Stage, ART = K.Art;
+  const useArt = () => !!(ART && ART.ready && R.hd);
   const lookFor = arena => R.hd ? { hd: true, light: (AR.A[arena] || AR.A.dojo).hd } : null;
   const G = { scene: null, t: 0, paused: false, full: false, flash: 0, floats: [] };
   K.Game = G; K.VERSION = VERSION;
@@ -311,11 +312,16 @@
     ihBuild(sw, sh);
     let grade;
     if (t < 152) { ihCity(c, t, sw, sh, s); grade = ['rgba(120,60,210,0.42)', 'rgba(255,80,130,0.3)']; ST.letter = 0; }
-    else { ihPit(c, t, sw, sh, s); grade = ['rgba(255,150,60,0.28)', 'rgba(90,20,10,0.45)']; ST.letter += (1 - ST.letter) * 0.05; }
+    else {
+      const fa = useArt() && t >= 300 ? Math.min(1, (t - 300) / 26) : 0;
+      if (fa < 1) ihPit(c, t, sw, sh, s);
+      if (fa > 0) { c.save(); c.globalAlpha = fa; ART.draw(c, 'menu', 0, 0, sw, sh, { z: 1.12 + (t - 300) * 0.00035, fx: 0.64, fy: 0.5 }); c.restore(); }
+      grade = ['rgba(255,150,60,0.28)', 'rgba(90,20,10,0.45)']; ST.letter += (1 - ST.letter) * 0.05;
+    }
     if (t >= 142 && t < 166) { const a = t < 152 ? (t - 142) / 10 : 1 - (t - 152) / 14; c.fillStyle = 'rgba(0,0,0,' + Math.max(0, Math.min(1, a)).toFixed(3) + ')'; c.fillRect(0, 0, sw, sh); }
     if (t >= 300) { // the title is forged in fire
       const lt = t - 300, L0 = ihLogo(sw, sh), kk = ease3(Math.min(1, lt / 12)), sc = 1.55 - 0.55 * kk;
-      c.fillStyle = 'rgba(10,0,0,' + (0.62 * Math.min(1, lt / 10)).toFixed(3) + ')'; c.fillRect(0, 0, sw, sh);
+      c.fillStyle = 'rgba(10,0,0,' + ((useArt() ? 0.46 : 0.62) * Math.min(1, lt / 10)).toFixed(3) + ')'; c.fillRect(0, 0, sw, sh);
       const rg = c.createRadialGradient(cx, 66 * s, 0, cx, 66 * s, 150 * s); rg.addColorStop(0, 'rgba(255,80,30,' + (0.22 * kk).toFixed(3) + ')'); rg.addColorStop(1, 'rgba(255,80,30,0)'); c.fillStyle = rg; c.fillRect(0, 0, sw, sh);
       ihEmbers(c, sw, sh, s, t);
       const shake = lt < 18 ? (18 - lt) / 18 * 3 * s : 0, ox = (Math.random() - 0.5) * shake, oy = (Math.random() - 0.5) * shake;
@@ -445,14 +451,15 @@
   /* ================= menus ================= */
   const Menu = {
     enter() { document.body.classList.remove('ingame'); A.play('menu'); A.setAmbience(null); I.versus = false; mainMenu(); if (G.updateReady) { location.reload(); } },
-    step() { Demo.step(); },
+    step() { if (!useArt()) Demo.step(); },
     draw(c) { Demo.draw(c); c.fillStyle = 'rgba(4,4,20,0.35)'; c.fillRect(0, 0, R.W, R.H); },
-    drawHD(c) { Demo.drawHD(c); },
+    drawHD(c) { if (useArt()) ART.backdrop(c, this.t); else Demo.drawHD(c); },
     tap() { }
   };
   function beltLine() { const b = S.beltProgress(); return L.t('belt' + b.b) + ' · ' + L.t('xp') + ' ' + S.data.xp; }
   function mainMenu() {
     const has = !!S.data.kumite;
+    if (ART) ART.setBg('menu');
     UI.panel({
       title: 'KUMITE ’88', sub: beltLine() + ' · ' + L.t('hiscore') + ' ' + S.hi('arcade'), cls: 'main',
       items: [
@@ -474,14 +481,20 @@
   function pickFighter(title, cb, back, opts) {
     opts = opts || {};
     const unlocked = S.data.unlocked.fighters;
-    const ids = ['kai'].concat(F.OPPONENTS);
-    const p = UI.panel({ title, wide: true, back, items: [{ t: 'html', html: '<div class="grid" id="fgrid"></div><div class="info" id="finfo"></div>' }] });
-    const grid = p.querySelector('#fgrid'), info = p.querySelector('#finfo');
+    const ids = ['kai'].concat(F.OPPONENTS), art = useArt();
+    const p = UI.panel({ title, wide: true, back, cls: art ? 'fselp' : '', items: [{ t: 'html', html: art
+      ? '<div class="fsel"><div class="fport" id="fport"><canvas></canvas></div><div class="fside"><div class="grid" id="fgrid"></div><div class="info" id="finfo"></div></div></div>'
+      : '<div class="grid" id="fgrid"></div><div class="info" id="finfo"></div>' }] });
+    const grid = p.querySelector('#fgrid'), info = p.querySelector('#finfo'), port = p.querySelector('#fport');
     const cards = [];
     let fi = Math.max(0, ids.indexOf(opts.def || 'kai'));
     const show = i => {
       cards.forEach((c, k) => c.classList.toggle('f', k === i)); fi = i;
       const id = ids[i], d = F.BY_ID[id], lock = !unlocked.includes(id);
+      if (port) { // the portrait: one face, one light
+        port.classList.toggle('lock', lock); ART.paint(port.firstChild, 'f:' + id);
+        port.classList.remove('flash'); void port.offsetWidth; port.classList.add('flash'); ART.setBg('a:' + d.arena);
+      }
       if (lock) { info.innerHTML = '<b>???</b><br>' + UI.esc(L.t('locked')); return; }
       const bio = L.bio(id), bar = (n, v) => '<span>' + n + '</span><b style="width:' + Math.round(v * 60) + '%"></b>';
       info.innerHTML = '<b>' + UI.esc(d.name) + '</b> · ' + UI.esc(L.country(d.country)) + ' · ' + UI.esc(bio.style) + '<br><i>' + UI.esc(bio.line) + '</i>' +
@@ -491,7 +504,7 @@
     ids.forEach((id, i) => {
       const d = id === 'kai' ? F.withBelt(F.BY_ID.kai, S.data.belt) : F.BY_ID[id];
       const card = document.createElement('div'); card.className = 'card' + (unlocked.includes(id) ? '' : ' lock');
-      const cv = thumb(d, 48); const cc = document.createElement('canvas'); cc.width = 48; cc.height = 48; cc.getContext('2d').drawImage(cv, 0, 0);
+      const fc = art && ART.face(id, 128), cv = fc || thumb(d, 48), cc = document.createElement('canvas'); cc.width = cc.height = fc ? 128 : 48; cc.getContext('2d').drawImage(cv, 0, 0); if (fc) cc.className = 'face';
       card.appendChild(cc); const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = unlocked.includes(id) ? d.name.split(' ').slice(-1)[0].replace(/"/g, '') : '???'; card.appendChild(nm);
       card.addEventListener('click', () => { if (fi === i) pick(i); else { show(i); UI.sound('menu'); } });
       grid.appendChild(card); cards.push(card);
@@ -508,20 +521,22 @@
     show(fi);
   }
   function pickArena(cb, back) {
-    const ids = AR.ORDER, un = S.data.unlocked.arenas;
+    const ids = AR.ORDER, un = S.data.unlocked.arenas, art = useArt();
     const p = UI.panel({ title: L.t('selArena'), wide: true, back, items: [{ t: 'html', html: '<div class="grid" id="agrid" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr))"></div>' }] });
     const grid = p.querySelector('#agrid'), cards = []; let fi = 0;
     const cur = Demo.arena;
     ids.forEach((id, i) => {
       const card = document.createElement('div'); card.className = 'card' + (un.includes(id) ? '' : ' lock');
-      const cv = document.createElement('canvas'); cv.width = 144; cv.height = 72;
-      AR.use(id, 432, true); cv.getContext('2d').drawImage(AR.A[id].layer, 0, 0, 432, 216, 0, 0, 144, 72);
+      const cv = document.createElement('canvas');
+      if (art) cv.className = 'athumb';
+      else { cv.width = 144; cv.height = 72; AR.use(id, 432, true); cv.getContext('2d').drawImage(AR.A[id].layer, 0, 0, 432, 216, 0, 0, 144, 72); }
       card.appendChild(cv); const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = un.includes(id) ? L.arena(id) : '???'; card.appendChild(nm);
       card.addEventListener('click', () => { if (fi === i && un.includes(id)) { UI.sound('select'); cb(id); } else { fi = i; mark(); UI.sound('menu'); } });
       grid.appendChild(card); cards.push(card);
+      if (art) ART.paint(cv, 'a:' + id);
     });
     Demo.arena = cur;
-    const mark = () => cards.forEach((c, k) => c.classList.toggle('f', k === fi));
+    const mark = () => { cards.forEach((c, k) => c.classList.toggle('f', k === fi)); if (art) ART.setBg('a:' + ids[fi]); };
     UI.custom = n => {
       if (n === 'left' || n === 'up') { fi = (fi + ids.length - 1) % ids.length; mark(); UI.sound('menu'); return true; }
       if (n === 'right' || n === 'down') { fi = (fi + 1) % ids.length; mark(); UI.sound('menu'); return true; }
@@ -555,6 +570,57 @@
   function oppDef(id, mine) { const d = F.BY_ID[id]; return id === mine ? F.altColors(d) : d; }
 
   // ---- VS screen ----
+  // VS with the key art: two faces, one word
+  function vsArt(sc, c) {
+    const t = sc.t, a = sc.a, b = sc.b, label = sc.label, sw = c.canvas.width, sh = c.canvas.height, s = sh / 216, cx = sw / 2, k = ease3(Math.min(1, t / 20));
+    c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    c.fillStyle = '#030206'; c.fillRect(0, 0, sw, sh);
+    const slant = 34 * s;
+    const half = left => { c.beginPath(); if (left) { c.moveTo(0, 0); c.lineTo(cx + slant, 0); c.lineTo(cx - slant, sh); c.lineTo(0, sh); } else { c.moveTo(cx + slant, 0); c.lineTo(sw, 0); c.lineTo(sw, sh); c.lineTo(cx - slant, sh); } c.closePath(); };
+    const ph = sh * 1.03 * (1 + 0.035 * Math.min(1, t / 300)), pw = ph * 2 / 3;
+    for (const left of [true, false]) {
+      const d = left ? a : b, tx = left ? sw * 0.26 : sw * 0.74, x0 = left ? -pw : sw + pw, x = x0 + (tx - x0) * k, px = x - pw / 2;
+      c.save(); half(left); c.clip();
+      ART.draw(c, 'f:' + d.id, px, sh - ph, pw, ph);
+      // feather the picture's edges into the dark
+      for (const [ex, dir] of [[px, 1], [px + pw, -1]]) { const g = c.createLinearGradient(ex, 0, ex + dir * 46 * s, 0); g.addColorStop(0, 'rgba(3,2,6,1)'); g.addColorStop(1, 'rgba(3,2,6,0)'); c.fillStyle = g; c.fillRect(dir > 0 ? ex - sw : ex - 46 * s, 0, sw + 46 * s, sh); }
+      // cool light for the player, hot light for the challenger
+      c.globalCompositeOperation = 'soft-light';
+      const tg = c.createLinearGradient(left ? 0 : sw, 0, cx, 0); tg.addColorStop(0, left ? 'rgba(70,130,255,0.9)' : 'rgba(255,60,50,0.9)'); tg.addColorStop(1, 'rgba(128,128,128,0)');
+      c.fillStyle = tg; c.fillRect(0, 0, sw, sh);
+      c.globalCompositeOperation = 'source-over';
+      c.restore();
+    }
+    const bg = c.createLinearGradient(0, sh * 0.62, 0, sh); bg.addColorStop(0, 'rgba(0,0,0,0)'); bg.addColorStop(1, 'rgba(0,0,0,0.85)'); c.fillStyle = bg; c.fillRect(0, sh * 0.6, sw, sh * 0.4);
+    c.globalCompositeOperation = 'lighter'; c.strokeStyle = 'rgba(255,230,180,' + (0.5 + 0.3 * Math.sin(t * 0.2)) + ')'; c.lineWidth = 1.5 * s; c.beginPath(); c.moveTo(cx + slant, 0); c.lineTo(cx - slant, sh); c.stroke();
+    if (t >= 20 && t < 32) { c.fillStyle = 'rgba(255,240,220,' + (0.55 * (1 - (t - 20) / 12)).toFixed(3) + ')'; c.fillRect(0, 0, sw, sh); }
+    c.globalCompositeOperation = 'source-over';
+    if (t >= 20 && t < 40) ST.flares.push([cx, sh * 0.45, 1.3 * (1 - (t - 20) / 20), '255,200,140']);
+    c.restore();
+    ST.letter = 0; ST.sepia = 0; ST.desat = 0; ST.impact = 0; ST.lightning = 0;
+    ST.cine(c, { vig: 0.5 });
+    c.save();
+    if (t > 12) {
+      const p = Math.min(1, (t - 12) / 8), sc2 = 1 + (1 - ease3(p)) * 1.6;
+      c.translate(cx, sh * 0.45); c.scale(sc2, sc2); c.transform(1, 0, -0.15, 1, 0, 0);
+      c.font = '900 ' + Math.round(40 * s) + 'px ' + ST.FONT; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const vg = c.createLinearGradient(0, -20 * s, 0, 20 * s); vg.addColorStop(0, '#fff6d0'); vg.addColorStop(0.5, '#ffc440'); vg.addColorStop(1, '#b86a10');
+      c.shadowColor = 'rgba(255,160,40,0.9)'; c.shadowBlur = 18 * s; c.fillStyle = vg; c.fillText('VS', 0, 0);
+      c.shadowBlur = 0; c.lineWidth = 1.2 * s; c.strokeStyle = 'rgba(60,20,0,0.8)'; c.strokeText('VS', 0, 0);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    const m = ST.margin(s), ka = Math.min(1, Math.max(0, (t - 14) / 14));
+    c.globalAlpha = ka;
+    ST.txt(c, a.name, m + 4 * s, sh - 30 * s, 14 * s, '#ffffff', 'left', 900, 1.5 * s);
+    ST.txt(c, L.country(a.country) + (L.BIO[a.id] ? ' · ' + L.bio(a.id).style : ''), m + 4 * s, sh - 20 * s, 6.5 * s, 'rgba(200,215,255,0.92)', 'left', 500, 0.6 * s);
+    ST.txt(c, b.name, sw - m - 4 * s, sh - 30 * s, 14 * s, '#ffd0c8', 'right', 900, 1.5 * s);
+    ST.txt(c, L.country(b.country) + (L.BIO[b.id] ? ' · ' + L.bio(b.id).style : ''), sw - m - 4 * s, sh - 20 * s, 6.5 * s, 'rgba(255,210,200,0.92)', 'right', 500, 0.6 * s);
+    if (L.BIO[b.id]) { c.globalAlpha = Math.min(1, Math.max(0, (t - 34) / 20)); ST.txt(c, '“' + L.bio(b.id).line + '”', sw - m - 4 * s, sh - 11 * s, 6 * s, 'rgba(255,255,255,0.72)', 'right', 400, 0.3 * s); }
+    c.globalAlpha = 1;
+    if (label) ST.txt(c, label, cx, 16 * s, 7.5 * s, '#ffe08a', 'center', 800, 3 * s);
+    if (t > 40) { c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 0.1); ST.txt(c, L.t('tapCont'), cx, sh - 6 * s, 5.5 * s, 'rgba(255,255,255,0.8)', 'center', 600, 2 * s); }
+    c.restore();
+  }
   function vsScreen(a, b, label, next) {
     setScene({
       a, b, label, next,
@@ -563,6 +629,7 @@
         if (R.hd) { const lt = { rim: '#fff0dc', amb: '#200a20', ambK: 0.06 }; this.sa = new SP.SpriteSet(a.look, false, { hd: true, light: lt }); this.sb = new SP.SpriteSet(b.look, false, { hd: true, light: lt }); }
       },
       drawHD(c) {
+        if (useArt() && ART.has('f:' + a.id) && ART.has('f:' + b.id)) return vsArt(this, c);
         const t = this.t, sw = c.canvas.width, sh = c.canvas.height, s = sh / 216, k = ease3(Math.min(1, t / 22)), cx = sw / 2;
         c.save(); c.fillStyle = '#05030a'; c.fillRect(0, 0, sw, sh);
         const slant = 34 * s;
@@ -604,7 +671,7 @@
         if (t > 40) { c.save(); c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 0.1); ST.txt(c, L.t('tapCont'), cx, sh - 10 * s, 6 * s, 'rgba(255,255,255,0.8)', 'center', 600, 2 * s); c.restore(); }
         c.restore();
       },
-      step() { if (this.t > 170) this.tap(); },
+      step() { if (this.t === 20 && useArt()) A.sfx('thud'); if (this.t > 170) this.tap(); },
       tap() { if (this.done || this.t < 20) return; this.done = true; next(); },
       draw(c) {
         const t = this.t, W = R.W, cx = R.cx, k = Math.min(1, t / 18);
@@ -647,11 +714,17 @@
     sc.step = function () {
       if (G.paused) return;
       if (sc.replay) { replayStep(sc); return; }
-      if (I.isTouch && innerHeight > innerWidth && document.body.classList.contains('touch')) { pause(sc); return; }
+      // portrait: only when the phone really is held upright for a moment (not a lock-screen flicker)
+      if (I.isTouch && document.body.classList.contains('touch') && !sc.finished) {
+        sc.upT = isPortrait() ? (sc.upT || 0) + 1 : 0;
+        if (sc.upT > 24) { sc.upT = 0; pause(sc); return; }
+      }
+      // a finished fight never waits forever
+      if (sc.m.state === 'done' && !sc.replay && !sc.finished) { sc.doneT = (sc.doneT || 0) + 1; if (sc.doneT > 120) finishFight(sc, sc.endEv); }
       const m = sc.m, f0 = m.f[0], f1 = m.f[1];
       const in0 = I.read(0, f0.face, f0.air), in1 = f1 ? I.read(1, f1.face, f1.air) : null;
       m.step([in0, cfg.mode === 'versus' ? in1 : null]);
-      if (sc.rec) recordFrame(sc);
+      if (sc.rec) { try { recordFrame(sc); } catch (e) { report(e); sc.rec = null; } }
       if (R.hd) { ST.ts = m.slow > 0 ? (m.slowRate || 0.3) : 1; ST.tick(m); if (m.state !== 'fight' || sc.t < 600) for (const f of m.f) if (f) ST.prewarm(f.set, m.state === 'fight' ? 1.5 : 4); }
       if (cfg.training && sc.lesson) lessonTick(sc, in0);
       if (cfg.mokuso) { S.data.stats.mokuso += 1 / 60; if (sc.t % 3600 === 0) { S.addXP(5); } if (S.data.stats.mokuso >= 600) S.award('calm'); }
@@ -755,8 +828,19 @@
     const rp = sc.replay; if (!rp || rp.done) return; rp.done = true;
     sc.replay = null; ST.replayCam = null; ST.ts = 1; ST.fx.length = 0; ST.ghosts = [[], []];
     document.body.classList.remove('replay'); I.clear();
-    setTimeout(() => sc.cfg.onEnd && G.scene === sc && sc.cfg.onEnd(rp.end, sc.m), 0);
+    finishFight(sc, rp.end);
   }
+  // hand a finished fight to its mode exactly once, whatever happened on the way (replay, pause, lock screen)
+  function finishFight(sc, ev) {
+    if (sc.finished) return; sc.finished = true;
+    setTimeout(() => {
+      if (G.scene !== sc) return;
+      if (G.paused) { G.paused = false; UI.clear(); }
+      try { if (sc.cfg.onEnd) sc.cfg.onEnd(ev || { type: 'end' }, sc.m); }
+      catch (e) { report(e); UI.panel({ title: L.t('menu'), items: [{ label: L.t('menu'), on: () => setScene(Menu) }] }); }
+    }, 0);
+  }
+  function report(e) { try { console.error(e); } catch (x) { } }
   function drawReplay(c, sc) {
     const rp = sc.replay, sw = c.canvas.width, sh = c.canvas.height, s = sh / 216, rec = sc.rec;
     ST.frame(c, rp.m, { arena: sc.cfg.arena }, sc.cfg.arena);
@@ -817,16 +901,25 @@
       case 'potBreak': A.sfx('potBreak'); fxb(cx + ev.x, gy + ev.y, 'shards'); if (sc.cfg.onPot) sc.cfg.onPot(ev); break;
       case 'potHit': A.sfx('hit'); fxb(cx + ev.x, gy + ev.y, 'shards'); break;
       case 'potBlock': A.sfx('block'); fxb(cx + ev.x, gy + ev.y, 'shards'); break;
-      case 'end': if (sc.rec && sc.rec.keyF !== undefined && R.hd && st().replay !== false && G.scene === sc && startReplay(sc, ev)) break; setTimeout(() => sc.cfg.onEnd && G.scene === sc && sc.cfg.onEnd(ev, sc.m), 0); break;
+      case 'end':
+        sc.endEv = ev;
+        try { if (sc.rec && sc.rec.keyF !== undefined && R.hd && st().replay !== false && G.scene === sc && startReplay(sc, ev)) break; }
+        catch (e) { report(e); sc.replay = null; ST.replayCam = null; ST.ts = 1; document.body.classList.remove('replay'); }
+        finishFight(sc, ev); break;
     }
     if (sc.cfg.training && sc.lesson) lessonEvent(sc, ev);
   }
 
   /* ---------- pause ---------- */
-  function pause(sc) {
-    if (G.paused || !sc || !sc.cfg) return; G.paused = true; ST.ts = 0; I.clear(); A.sfx('back');
+  function isPortrait() {
+    const so = screen.orientation && screen.orientation.type;
+    if (so) return so.indexOf('portrait') === 0;
+    return window.matchMedia ? matchMedia('(orientation: portrait)').matches : innerHeight > innerWidth;
+  }
+  function pause(sc, quiet) {
+    if (G.paused || !sc || !sc.cfg || sc.finished && !sc.replay) return; G.paused = true; ST.ts = 0; I.clear(); if (!quiet) A.sfx('back');
     const back = () => resume(sc);
-    UI.panel({ title: L.t('paused'), back, items: [
+    UI.panel({ title: L.t('paused'), cls: 'pausePn', back, items: [
       { label: L.t('resume'), on: back },
       ...(sc.cfg.restart ? [{ label: L.t('restart'), on: () => { UI.clear(); sc.cfg.restart(); } }] : []),
       { label: L.t('moveList'), on: () => moveList(() => { G.paused = false; pause(sc); }) },
@@ -834,7 +927,7 @@
       { label: L.t('quit'), on: () => { UI.clear(); if (sc.cfg.onQuit) sc.cfg.onQuit(); setScene(Menu); } }
     ] });
   }
-  function resume(sc) { UI.clear(); G.paused = false; I.clear(); if (sc && sc.cfg.training) trainingBar(sc); }
+  function resume(sc) { UI.clear(); G.paused = false; G.bgPaused = false; I.clear(); A.unlock(); if (sc && sc.upT) sc.upT = 0; if (sc && sc.cfg.training) trainingBar(sc); }
   function moveList(back) {
     const rows = [['jab', 'h_jab'], ['gyk', 'h_gyk'], ['lp', 'h_lp'], ['fk', 'h_fk'], ['rh', 'h_rh'], ['bk', 'h_bk'], ['sw', 'h_sw'], ['jk', 'h_jk'], ['block', 'h_block'], ['lblock', 'h_lblock'], ['dodge', 'h_dodge'], ['feint', 'h_feint'], ['parry', 'h_parry'], ['combo', 'h_combo']];
     const M = K.Combat.MOVES;
@@ -977,7 +1070,11 @@
     const p = UI.panel({ title: L.t('bracket'), sub: playerDef(T.fighter).name + ' · ' + L.t('d' + T.diff), wide: true, back: mainMenu, items: [
       { t: 'html', html: '<div class="ladder">' + rows + '</div>' },
       { t: 'row', items: [{ label: L.t('start'), cls: 'half', on: () => kumiteFight() }, { label: L.t('back'), cls: 'half', on: mainMenu }] }] });
-    p.querySelectorAll('.rung canvas').forEach((cv, i) => cv.getContext('2d').drawImage(thumb(F.BY_ID[F.OPPONENTS[i]], 24), 0, 0));
+    p.querySelectorAll('.rung canvas').forEach((cv, i) => {
+      const id = F.OPPONENTS[i], fc = useArt() && ART.face(id, 64);
+      if (fc) { cv.width = cv.height = 64; cv.className = 'face'; cv.getContext('2d').drawImage(fc, 0, 0); } else cv.getContext('2d').drawImage(thumb(F.BY_ID[id], 24), 0, 0);
+    });
+    if (ART) ART.setBg('a:' + (T.idx >= 7 ? 'final' : 'pit'));
   }
   function kumiteFight() {
     const T = S.data.kumite, oid = F.OPPONENTS[T.idx], me = playerDef(T.fighter), op = oppDef(oid, T.fighter);
@@ -1248,9 +1345,11 @@
     I.pollPads();
     let n = 0;
     const ff = G.ff || 1;
-    while (acc >= 1000 / 60 && n < 5 * ff) { for (let k = 0; k < ff; k++) tick(); acc -= 1000 / 60; n++; }
-    if (n >= 5 * ff) acc = 0;
-    if (n || G.paused) draw();
+    try {
+      while (acc >= 1000 / 60 && n < 5 * ff) { for (let k = 0; k < ff; k++) tick(); acc -= 1000 / 60; n++; }
+      if (n >= 5 * ff) acc = 0;
+    } catch (e) { acc = 0; if (!G.errT || G.t - G.errT > 300) { G.errT = G.t; report(e); } }
+    try { if (n || G.paused) draw(); } catch (e) { if (!G.errD || G.t - G.errD > 300) { G.errD = G.t; report(e); } }
   }
   function tick() {
     G.t++; R.t = G.t;
@@ -1290,6 +1389,7 @@
       if (type === 'fighter') UI.toast(L.t('fighterUnlocked'), F.BY_ID[d].name);
     });
     applySettings(); drawSideArt();
+    if (ART) ART.load();
     ST.onThunder = () => { if (G.scene && G.scene.drawHD && R.hd && !G.paused) A.sfx('thunder'); };
     I.on(onNav);
     const tapAny = e => {
@@ -1302,8 +1402,15 @@
     const onResize = () => { R.resize(G.full ? null : holeBox()); if (G.scene && G.scene.touchMode && document.body.classList.contains('ingame')) buildTouch(G.scene.touchMode); };
     addEventListener('resize', onResize); addEventListener('orientationchange', () => setTimeout(onResize, 300));
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) { if (G.scene && G.scene.cfg && !G.paused) pause(G.scene); A.suspend(); S.save(true); }
-      else { A.resume(); last = 0; }
+      if (document.hidden) { if (G.scene && G.scene.cfg && !G.paused && !G.scene.finished) { pause(G.scene, true); G.bgPaused = true; } A.suspend(); S.save(true); }
+      else {
+        A.resume(); last = 0; acc = 0;
+        // after the lock screen: rebuild the pause card on a visible page, once the phone has turned back
+        if (G.bgPaused) setTimeout(() => {
+          const sc = G.scene;
+          if (!document.hidden && G.paused && sc && sc.cfg && document.querySelector('#ui .pausePn')) { G.paused = false; pause(sc, true); }
+        }, 400);
+      }
     });
     addEventListener('pagehide', () => S.save(true));
     document.addEventListener('gesturestart', e => e.preventDefault());
