@@ -1,5 +1,5 @@
 /* KUMITE '88 — sw.js : offline cache with versioning. Bump VERSION on every release. */
-const VERSION = '1.4.0';
+const VERSION = '1.5.1';
 const CACHE = 'kumite88-' + VERSION;
 const ASSETS = [
   './', './index.html', './style.css', './manifest.json',

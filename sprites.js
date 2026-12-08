@@ -184,8 +184,32 @@
     lose:    { hy: -14, t: 36, h: 28, na: [20, 10], fa: [70, 30], nl: [0, -92], fl: [84, -90], g: 1 },
     win:     { hy: -28, t: -3, h: -6, na: [168, -18], fa: [26, 104], nl: [-12, -4], fl: [14, -6], g: 1 },
     win2:    { hy: -28, t: -2, h: -8, na: [172, -10], fa: [26, 104], nl: [-12, -4], fl: [14, -6], g: 1 },
-    feint:   { hx: 2, hy: -26, t: 14, na: [22, 118], fa: [76, 40], nl: [-26, -10], fl: [26, -14], g: 1 }
+    feint:   { hx: 2, hy: -26, t: 14, na: [22, 118], fa: [76, 40], nl: [-26, -10], fl: [26, -14], g: 1 },
+    // 1.5: movement & reaction poses
+    dash:    { hx: 3, hy: -22, t: 24, h: -6, na: [34, 104], fa: [76, 58], nl: [-46, -20, 62], fl: [42, -50], g: 1 },
+    hitl:    { hx: -2, hy: -23, t: 26, h: 12, na: [36, 64], fa: [56, 52], nl: [-30, -16], fl: [46, -78], g: 1 },
+    hith2:   { hx: -4, hy: -26, t: -32, h: -30, na: [-46, 38], fa: [6, 28], nl: [-34, -8], fl: [28, -28], g: 1 },
+    hitm2:   { hx: -4, hy: -22, t: 54, h: 24, na: [8, 46], fa: [12, 38], nl: [-30, -28], fl: [30, -46], g: 1 },
+    fall2:   { hy: -14, t: -82, h: -6, na: [-140, 30], fa: [-162, 18], nl: [74, -18], fl: [56, -40] },
+    roll:    { hy: -13, t: 66, h: 34, na: [70, 110], fa: [92, 100], nl: [118, -150], fl: [104, -140] },
+    tired:   { hx: 1, hy: -25, t: 20, h: 12, na: [12, 92], fa: [38, 74], nl: [-26, -14], fl: [22, -22], g: 1 },
+    tired2:  { hx: 1, hy: -24, t: 25, h: 17, na: [9, 88], fa: [33, 70], nl: [-27, -18], fl: [23, -26], g: 1 }
   };
+
+  /* two-bone leg IK: hip -> ankle target (pose space: 0 deg = down, +90 = forward). Knee always points forward.
+     Returns [thigh angle, knee bend] in the pose convention. */
+  function legIK(hx, hy, ax, ay, th, sh) {
+    let dx = ax - hx, dy = ay - hy, d = Math.hypot(dx, dy);
+    const maxD = (th + sh) * 0.995, minD = Math.abs(th - sh) + 1;
+    if (d > maxD) { dx *= maxD / d; dy *= maxD / d; d = maxD; } else if (d < minD) { const k = minD / (d || 1); dx *= k; dy *= k; d = minD; }
+    const phi = Math.atan2(dx, dy) / R;
+    const c = Math.max(-1, Math.min(1, (th * th + d * d - sh * sh) / (2 * th * d)));
+    const a1 = phi + Math.acos(c) / R;
+    const kx = hx + sin(a1) * th, ky = hy + cos(a1) * th;
+    const a2 = Math.atan2(ax - kx, ay - ky) / R;
+    let bend = a2 - a1; while (bend > 180) bend -= 360; while (bend < -180) bend += 360;
+    return [a1, bend];
+  }
 
   function lerp(a, b, t) { return a + (b - a) * t; }
   function blend(pa, pb, t) {
@@ -367,6 +391,7 @@
     const hair = ap.hair;
     if (hair === 'long') r.ellipse(hx - d * 2.2 * k, hy + 1.5 * k, hr + 1.3 * k, hr + 2.6 * k, H);
     if (hair === 'pony') r.seg(hx - d * 3 * k, hy - 1 * k, hx - d * 7 * k, hy + 4 * k, 3 * k, 2 * k, H, 3);
+    if (hair === 'locs') for (let i = 0; i < 5; i++) { const a = q(-1 - i * 0.95, -2.6 + i * 0.45), b = q(-2.6 - i * 1.05, 4.6 + (i % 2) * 1.4); r.seg(a[0], a[1], b[0], b[1], 1.7 * k, 1.3 * k, H, 3); }
     r.ellipse(hx, hy, hr - 0.4 * k, hr, SK);
     r.ellipse(hx + d * 1.2 * k, hy + hr - 1.2 * k, 2.4 * k, 1.6 * k, SK);
     if (k > 1) { const n0 = q(4.2, -0.4), n1 = q(5.4, 1.1), n2 = q(4.4, 1.7); r.poly([n0, n1, n2], SK); r.px(n2[0] - d, n2[1] - 1, SKS); }
@@ -377,6 +402,7 @@
       r.ellipse(hx - d * 2.1 * k, hy + 0.2 * k, 2.6 * k, 3.4 * k, H);
       if (hair === 'flat') for (let i = -3; i <= 3; i++) r.ellipse(hx + (i - d * 0.5) * k, hy - hr - 0.6 * k, 0.8 * k, 0.8 * k, H);
       if (hair === 'knot') r.ellipse(hx - d * 2.5 * k, hy - hr - 0.2 * k, 1.8 * k, 1.6 * k, H);
+      if (hair === 'locs') { for (let i = 0; i < 4; i++) { const a = q(-3.6 + i * 1.5, -hr / k - 0.2 + (i % 2) * 0.4); r.ellipse(a[0], a[1], 1.1 * k, 1.1 * k, H); } if (k > 1) for (let i = 0; i < 5; i++) { const a = q(-3.4 + i * 1.3, -hr / k + 1.4 + (i % 2) * 0.9); r.px(a[0], a[1], HL); } }
       if (hair === 'long') r.ellipse(hx - d * (k > 1 ? 2.2 : 1.4) * k, hy - 1 * k, hr - (k > 1 ? 1 : 0) * k, hr - 1.2 * k, H);
       if (hair === 'spiky') for (const [x, y] of [[-3, -1], [0, -1], [-1.5, -1.5], [1.2, -0.6]]) { const a = q(x, -hr / k + y); r.poly([[a[0] - 1.2 * k, a[1] + 1.5 * k], [a[0], a[1] - 0.8 * k], [a[0] + 1.2 * k, a[1] + 1.5 * k]], H); }
       if (k === 1) { const f = q(2.6, -2.2); r.ellipse(f[0], f[1], 0.7, 0.7, H); }
@@ -436,19 +462,30 @@
       this.b = BUILDS[app.build] || BUILDS.normal;
       this.pal = makePalette(app.colors, classic, this.k > 1 ? (opts.light || {}) : null);
       this.slot = FW * this.k; this.cols = this.k > 1 ? 8 : 12;
-      this.map = new Map(); this.atlases = []; this.n = 0;
+      this.map = new Map(); this.atlases = []; this.n = 0; this.clock = 0;
+      // memory ceiling: least-recently-used frames give their slot back (iPhone canvas memory is finite)
+      this.cap = this.k > 1 ? 6 * 64 : 3 * 144;
     }
     frame(key, pose) {
       let f = this.map.get(key);
-      if (f) return f;
-      const per = this.cols * this.cols, idx = this.n++, ai = Math.floor(idx / per), li = idx % per;
+      if (f) { f.u = ++this.clock; return f; }
+      const per = this.cols * this.cols;
+      let idx;
+      if (this.n < this.cap) idx = this.n++;
+      else { // evict the frame that has waited longest
+        let old = null, ok = null;
+        for (const [k, v] of this.map) if (!old || v.u < old.u) { old = v; ok = k; }
+        this.map.delete(ok); idx = old.i;
+      }
+      const ai = Math.floor(idx / per), li = idx % per;
       if (!this.atlases[ai]) { const cv = document.createElement('canvas'); cv.width = cv.height = this.slot * this.cols; this.atlases[ai] = cv; }
       const cv = this.atlases[ai], x = (li % this.cols) * this.slot, y = Math.floor(li / this.cols) * this.slot;
       rasterPose(pose, this.b, this.ap, this.k).toCanvas(this.pal, cv, x, y);
-      f = { cv, x, y, k: this.k }; this.map.set(key, f);
+      f = { cv, x, y, k: this.k, i: idx, u: ++this.clock }; this.map.set(key, f);
       return f;
     }
     has(key) { return this.map.has(key); }
+    dispose() { for (const cv of this.atlases) { if (cv) { cv.width = 0; cv.height = 0; } } this.atlases = []; this.map.clear(); this.n = 0; this._pw = null; }
     // draw at logical ground point; 'sc' = screen px per logical px (HD path), default 1 (low-res buffer)
     draw(ctx, key, pose, gx, gy, dir, sc) {
       const f = this.frame(key, pose), k = this.k, S = (sc || 1) / k, w = this.slot;
@@ -544,5 +581,5 @@
     return cv;
   }
 
-  K.Sprites = { POSES, BUILDS, skeleton, blend, SpriteSet, judgeSprite, backSprite, standSprite, portrait, poseCanvas, Raster, hex, shade, FW, FH, OX, OY };
+  K.Sprites = { POSES, BUILDS, skeleton, blend, legIK, SpriteSet, judgeSprite, backSprite, standSprite, portrait, poseCanvas, Raster, hex, shade, FW, FH, OX, OY };
 })(window.K88 = window.K88 || {});

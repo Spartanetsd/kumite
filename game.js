@@ -1,7 +1,7 @@
 /* KUMITE '88 — game.js : boot, cabinet intro, scenes, game modes, progression */
 'use strict';
 (function (K) {
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.1';
   const L = K.L, S = K.Store, R = K.Render, A = K.Audio, I = K.Input, UI = K.UI, F = K.Fighters, AR = K.Arenas, SP = K.Sprites, ST = K.Stage, ART = K.Art;
   const useArt = () => !!(ART && ART.ready && R.hd);
   const lookFor = arena => R.hd ? { hd: true, light: (AR.A[arena] || AR.A.dojo).hd } : null;
@@ -409,7 +409,7 @@
   const Demo = {
     m: null, n: 0,
     make() {
-      const ids = ['kai'].concat(F.OPPONENTS), a = ids[rnd(ids.length)];
+      const ids = F.ALL, a = ids[rnd(ids.length)];
       let b = a, guard = 0;
       while (b === a && guard++ < 8) b = ids[rnd(ids.length)];
       if (b === a) b = ids.find(x => x !== a);
@@ -481,10 +481,45 @@
   // ---- fighter select ----
   const thumbCache = {};
   function thumb(def, size) { const k = def.id + size + JSON.stringify(def.look.colors.belt); if (!thumbCache[k]) thumbCache[k] = SP.portrait(def.look, size); return thumbCache[k]; }
+  // stand-in key art for a fighter whose portrait has not been painted yet: the HD sprite under one lamp
+  const keyArtCache = {};
+  function pixelKeyArt(def, mirror) {
+    const ck = def.id + (mirror ? 'm' : ''); if (keyArtCache[ck]) return keyArtCache[ck];
+    const W = 360, H = 540, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const x = cv.getContext('2d'); x.fillStyle = '#050308'; x.fillRect(0, 0, W, H);
+    const cone = x.createLinearGradient(0, 0, 0, H); cone.addColorStop(0, 'rgba(255,210,150,0.30)'); cone.addColorStop(1, 'rgba(255,210,150,0.02)');
+    x.fillStyle = cone; x.beginPath(); x.moveTo(W * 0.42, 0); x.lineTo(W * 0.58, 0); x.lineTo(W * 0.95, H); x.lineTo(W * 0.05, H); x.closePath(); x.fill();
+    const fl = x.createRadialGradient(W / 2, H * 0.93, 0, W / 2, H * 0.93, W * 0.45); fl.addColorStop(0, 'rgba(255,200,140,0.35)'); fl.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = fl; x.fillRect(0, 0, W, H);
+    const pc = SP.poseCanvas(def.look, 'stance', false, 2, { rim: '#ffd9a0', amb: '#0a0503', ambK: 0.25 }), k = 3;
+    x.imageSmoothingEnabled = false; x.save(); x.translate(W / 2, H * 0.93); if (mirror) x.scale(-1, 1);
+    x.drawImage(pc, -(SP.OX * 2 + 4) * k, -SP.OY * 2 * k, 160 * k, 160 * k); x.restore();
+    const vg = x.createRadialGradient(W / 2, H * 0.45, H * 0.2, W / 2, H * 0.5, H * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.75)');
+    x.fillStyle = vg; x.fillRect(0, 0, W, H);
+    return (keyArtCache[ck] = cv);
+  }
+  // the same stand-in as a square face card (crisp HD pixels of the head)
+  function pixelFace(def, size) {
+    const ck = 'pf' + def.id + size; if (keyArtCache[ck]) return keyArtCache[ck];
+    const b = SP.BUILDS[def.look.build] || SP.BUILDS.normal, sk = SP.skeleton(SP.POSES.stance, b);
+    const pc = SP.poseCanvas(def.look, 'stance', false, 2, { rim: '#ffd9a0', amb: '#0a0503', ambK: 0.2 });
+    const cv = document.createElement('canvas'); cv.width = cv.height = size; const x = cv.getContext('2d');
+    const g = x.createRadialGradient(size / 2, size * 0.3, 0, size / 2, size / 2, size * 0.8); g.addColorStop(0, '#4a3020'); g.addColorStop(1, '#080506');
+    x.fillStyle = g; x.fillRect(0, 0, size, size);
+    const side = 40, hx = (SP.OX + sk.head[0]) * 2, hy = (SP.OY + sk.head[1]) * 2 + 6;
+    x.imageSmoothingEnabled = false; x.drawImage(pc, hx - side / 2, hy - side / 2, side, side, 0, 0, size, size);
+    return (keyArtCache[ck] = cv);
+  }
+  function paintPortrait(cv, def) {
+    if (ART.paint(cv, 'f:' + def.id)) return;
+    const d = Math.min(3, window.devicePixelRatio || 1), w = Math.round(cv.clientWidth * d), h = Math.round(cv.clientHeight * d); if (!w || !h) return;
+    cv.width = w; cv.height = h; const x = cv.getContext('2d'), src = pixelKeyArt(def), sc = Math.max(w / src.width, h / src.height);
+    x.imageSmoothingEnabled = false; x.drawImage(src, (w - src.width * sc) / 2, (h - src.height * sc) / 2, src.width * sc, src.height * sc);
+  }
   function pickFighter(title, cb, back, opts) {
     opts = opts || {};
     const unlocked = S.data.unlocked.fighters;
-    const ids = ['kai'].concat(F.OPPONENTS), art = useArt();
+    const ids = F.ALL, art = useArt();
     const p = UI.panel({ title, wide: true, back, cls: art ? 'fselp' : '', items: [{ t: 'html', html: art
       ? '<div class="fsel"><div class="fport" id="fport"><canvas></canvas></div><div class="fside"><div class="grid" id="fgrid"></div><div class="info" id="finfo"></div></div></div>'
       : '<div class="grid" id="fgrid"></div><div class="info" id="finfo"></div>' }] });
@@ -495,7 +530,7 @@
       cards.forEach((c, k) => c.classList.toggle('f', k === i)); fi = i;
       const id = ids[i], d = F.BY_ID[id], lock = !unlocked.includes(id);
       if (port) { // the portrait: one face, one light
-        port.classList.toggle('lock', lock); ART.paint(port.firstChild, 'f:' + id);
+        port.classList.toggle('lock', lock); paintPortrait(port.firstChild, d);
         port.classList.remove('flash'); void port.offsetWidth; port.classList.add('flash'); ART.setBg('a:' + d.arena);
       }
       if (lock) { info.innerHTML = '<b>???</b><br>' + UI.esc(L.t('locked')); return; }
@@ -507,7 +542,7 @@
     ids.forEach((id, i) => {
       const d = id === 'kai' ? F.withBelt(F.BY_ID.kai, S.data.belt) : F.BY_ID[id];
       const card = document.createElement('div'); card.className = 'card' + (unlocked.includes(id) ? '' : ' lock');
-      const fc = art && ART.face(id, 128), cv = fc || thumb(d, 48), cc = document.createElement('canvas'); cc.width = cc.height = fc ? 128 : 48; cc.getContext('2d').drawImage(cv, 0, 0); if (fc) cc.className = 'face';
+      const fc = art && (ART.face(id, 128) || pixelFace(d, 128)), cv = fc || thumb(d, 48), cc = document.createElement('canvas'); cc.width = cc.height = fc ? 128 : 48; cc.getContext('2d').drawImage(cv, 0, 0); if (fc) cc.className = 'face';
       card.appendChild(cc); const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = unlocked.includes(id) ? d.name.split(' ').slice(-1)[0].replace(/"/g, '') : '???'; card.appendChild(nm);
       card.addEventListener('click', () => { if (fi === i) pick(i); else { show(i); UI.sound('menu'); } });
       grid.appendChild(card); cards.push(card);
@@ -560,9 +595,9 @@
     if (mode === 'kumite') {
       if (S.data.kumite) return UI.panel({ title: L.t('kumite'), back, items: [
         { label: L.t('continueT'), sub: L.t('round') + ' ' + (S.data.kumite.idx + 1) + '/8 · ' + L.t('d' + S.data.kumite.diff), on: () => kumiteBracket() },
-        { label: L.t('newT'), on: () => pickFighter(L.t('selFighter'), id => pickDiff(d => { S.data.kumite = { fighter: id, diff: d, idx: 0 }; S.save(); kumiteBracket(); }, back), back) },
+        { label: L.t('newT'), on: () => pickFighter(L.t('selFighter'), id => pickDiff(d => { S.data.kumite = { fighter: id, diff: d, idx: 0, card: F.ladder(id, Math.random) }; S.save(); kumiteBracket(); }, back), back) },
         { label: L.t('back'), on: back }] });
-      return pickFighter(L.t('selFighter'), id => pickDiff(d => { S.data.kumite = { fighter: id, diff: d, idx: 0 }; S.save(); kumiteBracket(); }, back), back);
+      return pickFighter(L.t('selFighter'), id => pickDiff(d => { S.data.kumite = { fighter: id, diff: d, idx: 0, card: F.ladder(id, Math.random) }; S.save(); kumiteBracket(); }, back), back);
     }
     if (mode === 'versus') return pickFighter(L.t('p1') + ' — ' + L.t('selFighter'), a => pickFighter(L.t('p2') + ' — ' + L.t('selFighter'), b =>
       UI.panel({ title: L.t('rules'), back, items: [{ label: L.t('r_sport'), on: () => pickArena(ar => runVersus(a, b, 'sport', ar), back) }, { label: L.t('r_kumite'), on: () => pickArena(ar => runVersus(a, b, 'kumite', ar), back) }] }), back, { def: 'mori' }), back);
@@ -571,6 +606,10 @@
   }
   function playerDef(id) { const d = F.BY_ID[id]; return id === 'kai' ? F.withBelt(d, S.data.belt) : d; }
   function oppDef(id, mine) { return id === mine ? F.opponent(id, mine) : F.BY_ID[id]; }
+  function kumiteCard(T) {
+    if (!F.validCard(T.card, T.fighter)) { T.card = T.idx > 0 ? F.legacyLadder(T.fighter) : F.ladder(T.fighter, Math.random); if (!F.validCard(T.card, T.fighter)) T.card = F.ladder(T.fighter); S.save(); }
+    return T.card;
+  }
 
   // ---- VS screen ----
   // VS with the key art: two faces, one word
@@ -584,7 +623,7 @@
     for (const left of [true, false]) {
       const d = left ? a : b, tx = left ? sw * 0.26 : sw * 0.74, x0 = left ? -pw : sw + pw, x = x0 + (tx - x0) * k, px = x - pw / 2;
       c.save(); half(left); c.clip();
-      ART.draw(c, 'f:' + d.id, px, sh - ph, pw, ph);
+      if (!ART.draw(c, 'f:' + d.id, px, sh - ph, pw, ph)) { c.imageSmoothingEnabled = false; c.drawImage(pixelKeyArt(d, !left), px, sh - ph, pw, ph); c.imageSmoothingEnabled = true; }
       // feather the picture's edges into the dark
       for (const [ex, dir] of [[px, 1], [px + pw, -1]]) { const g = c.createLinearGradient(ex, 0, ex + dir * 46 * s, 0); g.addColorStop(0, 'rgba(3,2,6,1)'); g.addColorStop(1, 'rgba(3,2,6,0)'); c.fillStyle = g; c.fillRect(dir > 0 ? ex - sw : ex - 46 * s, 0, sw + 46 * s, sh); }
       // cool light for the player, hot light for the challenger
@@ -632,7 +671,7 @@
         if (R.hd) { const lt = { rim: '#fff0dc', amb: '#200a20', ambK: 0.06 }; this.sa = new SP.SpriteSet(a.look, false, { hd: true, light: lt }); this.sb = new SP.SpriteSet(b.look, false, { hd: true, light: lt }); }
       },
       drawHD(c) {
-        if (useArt() && ART.has('f:' + a.id) && ART.has('f:' + b.id)) return vsArt(this, c);
+        if (useArt() && (ART.has('f:' + a.id) || ART.has('f:' + b.id))) return vsArt(this, c);
         const t = this.t, sw = c.canvas.width, sh = c.canvas.height, s = sh / 216, k = ease3(Math.min(1, t / 22)), cx = sw / 2;
         c.save(); c.fillStyle = '#05030a'; c.fillRect(0, 0, sw, sh);
         const slant = 34 * s;
@@ -696,6 +735,9 @@
   /* ================= the fight scene ================= */
   function Fight(cfg) {
     // cfg: {mode, rules, p1, p2 (defs), ai2:{pers,lvl}|null, dummy, arena, info, onEnd, touch, training, mokuso, hp1, hp2}
+    if (cfg.p1 && cfg.p2 && cfg.p1.id === cfg.p2.id && cfg.mode !== 'versus' && !cfg.training && !cfg.mokuso) {
+      const alt = F.opponent(cfg.p2.id, cfg.p1.id); cfg.p2 = alt; if (cfg.ai2) cfg.ai2.pers = alt.ai;
+    }
     const sc = { cfg, touchMode: cfg.touch || 'single' };
     sc.enter = function () {
       document.body.classList.add('ingame'); UI.clear(); I.clear(); G.floats = []; R.parts.length = 0;
@@ -713,7 +755,7 @@
       A.play(cfg.mokuso ? 'calm' : cfg.music || ad.music); A.setAmbience(cfg.mokuso ? 'mokuso' : ad.amb);
       if (cfg.rules === 'bonus') { m.call('bonus'); A.play('bonus'); }
     };
-    sc.exit = function () { if (sc.replay) { sc.replay = null; ST.replayCam = null; ST.ts = 1; } document.body.classList.remove('replay'); document.body.classList.remove('ingame'); const lb = $('lessonBar'); if (lb) lb.remove(); I.clear(); A.setAmbience(null); };
+    sc.exit = function () { try { if (sc.m) for (const f of sc.m.f) if (f && f.set) f.set.dispose(); } catch (e) { } if (sc.replay) { sc.replay = null; ST.replayCam = null; ST.ts = 1; } document.body.classList.remove('replay'); document.body.classList.remove('ingame'); const lb = $('lessonBar'); if (lb) lb.remove(); I.clear(); A.setAmbience(null); };
     sc.step = function () {
       if (G.paused) return;
       if (sc.replay) { replayStep(sc); return; }
@@ -767,7 +809,7 @@
     if (m.sf === rec.lastSf) return; rec.lastSf = m.sf;
     if (m.state !== 'fight' && m.state !== 'point' && m.state !== 'over') return;
     if (rec.keyF !== undefined && m.sf > rec.keyF + 60) return;
-    rec.buf.push({ sf: m.sf, j: { ref: m.judge.ref, w: m.judge.w, r: m.judge.r }, f: m.f.map(f => f && { x: f.x, h: f.h, face: f.face, p: f.pose(false), state: f.state, mt: f.mt, move: f.move, flash: f.flash }) });
+    rec.buf.push({ sf: m.sf, j: { ref: m.judge.ref, w: m.judge.w, r: m.judge.r }, f: m.f.map(f => f && { x: f.x, h: f.h, face: f.face, p: f.pose(false), fx: f.fx ? f.fx() : null, state: f.state, mt: f.mt, move: f.move, flash: f.flash }) });
     if (rec.buf.length > 360) rec.buf.shift();
   }
   function recEvent(sc, ev) {
@@ -779,7 +821,7 @@
     if ((t === 'ko' || t === 'final') && rec.keyF === undefined) { rec.keyF = m.sf; rec.key = { x: ev.x, y: ev.y, move: t === 'ko' ? ev.move : (m.pending && m.pending.move), winner: t === 'ko' ? ev.winner : (m.pending ? m.pending.side : 0) }; }
   }
   function applySnap(rp, snap) {
-    snap.f.forEach((q, i) => { const f = rp.m.f[i]; if (!q || !f) return; f.x = q.x; f.h = q.h; f.face = q.face; f._p = q.p; f.state = q.state; f.mt = q.mt; f.move = q.move; f.flash = q.flash; });
+    snap.f.forEach((q, i) => { const f = rp.m.f[i]; if (!q || !f) return; f.x = q.x; f.h = q.h; f.face = q.face; f._p = q.p; f._fx = q.fx; f.state = q.state; f.mt = q.mt; f.move = q.move; f.flash = q.flash; });
     rp.m.judge = { ref: snap.j.ref, w: snap.j.w, r: snap.j.r, t: 0 };
   }
   function startReplay(sc, endEv) {
@@ -788,7 +830,7 @@
     const idx = sf => { const i = buf.findIndex(q => q.sf >= sf); return i < 0 ? buf.length - 1 : i; };
     const i0 = idx(rec.keyF - 84), i1 = idx(rec.keyF + 44), ki = idx(rec.keyF);
     if (i1 - i0 < 40) return false;
-    const proxy = rf => ({ set: rf.set, def: rf.def, order: rf.order, hp: rf.hp, hpMax: rf.hpMax, st: rf.st, stMax: rf.stMax, hw: rf.hw, combo: 0, x: 0, h: 0, face: 1, state: 'idle', mt: 0, move: null, flash: 0, _p: null, pose() { return this._p; }, tired: () => false });
+    const proxy = rf => ({ set: rf.set, def: rf.def, order: rf.order, hp: rf.hp, hpMax: rf.hpMax, st: rf.st, stMax: rf.stMax, hw: rf.hw, combo: 0, x: 0, h: 0, face: 1, state: 'idle', mt: 0, move: null, flash: 0, _p: null, _fx: null, pose() { return this._p; }, fx() { return this._fx; }, tired: () => false });
     const pm = { f: m.f.map(f => f && proxy(f)), state: 'replay', replay: true, judge: { ref: 0, w: 0, r: 0, t: 0 }, pots: null, zoom: null, rules: m.rules, points: m.points, kind: m.kind, shake: 0 };
     const kx = R.W / 2 + rec.key.x, ky = R.ground + rec.key.y;
     sc.replay = { i0, i1, ki, pos: i0, t: 0, hold: 0, end: endEv, m: pm, cam: { x: kx + (rec.key.x > 0 ? -26 : 26), y: R.ground - 52 + Math.max(-10, Math.min(4, rec.key.y + 44)) * 0.5, z: 1.26 }, kx, ky };
@@ -895,7 +937,8 @@
       case 'step': if (Math.random() < 0.6) A.sfx('step'); break;
       case 'jump': A.sfx('jump'); break;
       case 'land': A.sfx('land'); fxb(cx + ev.f.x, gy, 'dust', 4); break;
-      case 'thud': A.sfx('thud'); fxb(cx + ev.f.x, gy, 'dust', 12); fxb(cx + ev.f.x, gy, 'quake'); break;
+      case 'thud': if (ev.settle) { A.sfx('land'); fxb(cx + ev.f.x, gy, 'dust', 6); break; } A.sfx('thud'); fxb(cx + ev.f.x, gy, 'dust', 12); fxb(cx + ev.f.x, gy, 'quake'); break;
+      case 'roll': A.sfx('dodge'); fxb(cx + ev.f.x, gy, 'dust', 5); break;
       case 'call': if (sc.cfg.mokuso) break; A.speak(ev.word); if (ev.word === 'hajime' && (sc.cfg.arena === 'pit' || sc.cfg.arena === 'final' || sc.cfg.arena === 'temple') && m.frame < 400) A.sfx('gong'); if (ev.word === 'shobu' || ev.word === 'time') A.sfx('gong'); break;
       case 'point': AR.cheer(0.8); A.sfx('cheer'); if (sc.cfg.onPoint) sc.cfg.onPoint(ev); break;
       case 'ko': A.sfx('ko'); AR.cheer(1); A.sfx('cheer'); if (R.hd) { ST.impactFrame(ev.x, ev.y); fxb(cx + ev.x, gy + ev.y, 'quake'); } else if (!R.classic) G.flash = 5; m.call('ko', ev.winner); break;
@@ -933,7 +976,7 @@
   }
   function resume(sc) { UI.clear(); G.paused = false; G.bgPaused = false; I.clear(); A.unlock(); if (sc && sc.upT) sc.upT = 0; if (sc && sc.cfg.training) trainingBar(sc); }
   function moveList(back) {
-    const rows = [['jab', 'h_jab'], ['gyk', 'h_gyk'], ['lp', 'h_lp'], ['fk', 'h_fk'], ['rh', 'h_rh'], ['bk', 'h_bk'], ['sw', 'h_sw'], ['jk', 'h_jk'], ['dash', 'h_dash'], ['block', 'h_block'], ['lblock', 'h_lblock'], ['dodge', 'h_dodge'], ['feint', 'h_feint'], ['parry', 'h_parry'], ['combo', 'h_combo']];
+    const rows = [['jab', 'h_jab'], ['gyk', 'h_gyk'], ['lp', 'h_lp'], ['fk', 'h_fk'], ['rh', 'h_rh'], ['bk', 'h_bk'], ['sw', 'h_sw'], ['jk', 'h_jk'], ['dash', 'h_dash'], ['rise', 'h_rise'], ['block', 'h_block'], ['lblock', 'h_lblock'], ['dodge', 'h_dodge'], ['feint', 'h_feint'], ['parry', 'h_parry'], ['combo', 'h_combo']];
     const M = K.Combat.MOVES;
     const html = '<table class="st">' + rows.map(([id, h]) => '<tr><td>' + UI.esc(L.t('m_' + id)) + (M[id] ? ' <small style="color:#889">' + M[id].s + '/' + M[id].a + '/' + M[id].r + 'f · ' + (M[id].pts >= 1 ? 'IPPON' : '½') + '</small>' : '') + '</td><td>' + UI.esc(L.t(h)) + '</td></tr>').join('') + '</table><div class="note">' + UI.esc(L.t('feel')) + '<br>' + UI.esc(L.t('gamepad')) + '</div>';
     UI.panel({ title: L.t('moveList'), wide: true, back, items: [{ t: 'html', html }, { label: L.t('back'), on: back }] });
@@ -982,9 +1025,9 @@
   /* ================= ARCADE ================= */
   const ARC_ARENAS = ['dojo', 'garden', 'dawn', 'temple', 'hk', 'pit', 'dojo', 'final'];
   function runArcade(fid, diff) {
-    const run = { fid, diff, idx: 0, score: 0, cont: 0 };
+    const run = { fid, diff, idx: 0, score: 0, cont: 0, card: F.ladder(fid, Math.random) };
     const nextFight = () => {
-      const card = F.ladder(fid), oid = card[run.idx], me = playerDef(fid), op = oppDef(oid, fid);
+      const card = run.card, oid = card[run.idx], me = playerDef(fid), op = oppDef(oid, fid);
       vsScreen(me, op, L.t('bout') + ' ' + (run.idx + 1) + '/8', () => fight());
       function fight() {
         const lvl = Math.min(4.4, diff + run.idx * 0.2);
@@ -1067,7 +1110,7 @@
   function kumiteBracket() {
     const T = S.data.kumite; if (!T) return mainMenu();
     setScene(Menu);
-    const card = F.ladder(T.fighter);
+    const card = kumiteCard(T);
     const rows = card.map((id, i) => {
       const d = F.BY_ID[id], cls = i < T.idx ? 'done' : i === T.idx ? 'cur' : 'lock';
       return '<div class="rung ' + cls + '" data-i="' + i + '"><canvas width="24" height="24"></canvas><span>' + (i + 1) + '. ' + UI.esc(i <= T.idx || S.data.unlocked.fighters.includes(id) ? d.name : '? ? ?') + ' <small style="color:#889">' + UI.esc(stageName(i)) + '</small></span></div>';
@@ -1076,13 +1119,13 @@
       { t: 'html', html: '<div class="ladder">' + rows + '</div>' },
       { t: 'row', items: [{ label: L.t('start'), cls: 'half', on: () => kumiteFight() }, { label: L.t('back'), cls: 'half', on: mainMenu }] }] });
     p.querySelectorAll('.rung canvas').forEach((cv, i) => {
-      const id = card[i], fc = useArt() && ART.face(id, 64);
+      const id = card[i], fc = useArt() && (ART.face(id, 64) || pixelFace(F.BY_ID[id], 64));
       if (fc) { cv.width = cv.height = 64; cv.className = 'face'; cv.getContext('2d').drawImage(fc, 0, 0); } else cv.getContext('2d').drawImage(thumb(F.BY_ID[id], 24), 0, 0);
     });
     if (ART) ART.setBg('a:' + (T.idx >= 7 ? 'final' : 'pit'));
   }
   function kumiteFight() {
-    const T = S.data.kumite, card = F.ladder(T.fighter), oid = card[Math.max(0, Math.min(card.length - 1, T.idx))], me = playerDef(T.fighter), op = oppDef(oid, T.fighter);
+    const T = S.data.kumite, card = kumiteCard(T), oid = card[Math.max(0, Math.min(card.length - 1, T.idx))], me = playerDef(T.fighter), op = oppDef(oid, T.fighter);
     const lvl = Math.min(4.6, T.diff + T.idx * 0.25), arena = T.idx === 7 ? 'final' : 'pit';
     vsScreen(me, op, stageName(T.idx), () => {
       let sc;
@@ -1152,7 +1195,7 @@
   function runSurvival(fid, diff) {
     const run = { wins: 0, hp: 1, score: 0, last: null };
     const next = () => {
-      const pool = ['kai'].concat(F.OPPONENTS).filter(x => x !== fid && x !== run.last); const oid = pool[rnd(pool.length)]; run.last = oid;
+      const pool = F.ALL.filter(x => x !== fid && x !== run.last); const oid = pool[rnd(pool.length)]; run.last = oid;
       const me = playerDef(fid), op = oppDef(oid, fid), lvl = Math.min(4.6, diff + run.wins * 0.15);
       vsScreen(me, op, L.t('survival') + ' ' + (run.wins + 1), () => {
         let sc;
@@ -1178,7 +1221,7 @@
 
   /* ================= VERSUS ================= */
   function runVersus(a, b, rules, arena) {
-    if (a === b) { const ids = ['kai'].concat(F.OPPONENTS); b = ids[(Math.max(0, ids.indexOf(a)) + 1) % ids.length]; }
+    if (a === b) { const ids = F.ALL; b = ids[(Math.max(0, ids.indexOf(a)) + 1) % ids.length]; }
     const pa = playerDef(a), pb = oppDef(b, a);
     const go = () => vsScreen(pa, pb, L.t('versus'), () => {
       let sc;
@@ -1284,7 +1327,7 @@
         html += t.length ? '<table class="st">' + t.map((e, i) => '<tr><td>' + (i + 1) + '. ' + UI.esc(e.n) + ' <small style="color:#889">' + UI.esc(L.t('d' + (e.diff || 0))) + '</small></td><td>' + e.s + '</td></tr>').join('') + '</table>' : '<div class="note">' + UI.esc(L.t('noScores')) + '</div>';
       }
     } else if (tab === 'unl') {
-      html = '<h2>' + UI.esc(L.t('selFighter')) + '</h2><div class="note">' + ['kai'].concat(F.OPPONENTS).map(id => D.unlocked.fighters.includes(id) ? UI.esc(F.BY_ID[id].name) : '???').join(' · ') + '</div>' +
+      html = '<h2>' + UI.esc(L.t('selFighter')) + '</h2><div class="note">' + F.ALL.map(id => D.unlocked.fighters.includes(id) ? UI.esc(F.BY_ID[id].name) : '???').join(' · ') + '</div>' +
         '<h2>' + UI.esc(L.t('selArena')) + '</h2><div class="note">' + AR.ORDER.map(id => D.unlocked.arenas.includes(id) ? UI.esc(L.arena(id)) : '???').join(' · ') + '</div>';
     }
     const tabs = [['stats', 'stats'], ['ach', 'achievements'], ['scores', 'leaderboard'], ['unl', 'unlocks']];
@@ -1295,6 +1338,25 @@
   }
 
   /* ================= SETTINGS ================= */
+  // progress travels as a text code (clipboard / Notes): survives reinstalling the home-screen app
+  function copyProgress() {
+    const code = S.exportCode(), manual = () => { try { window.prompt(L.t('bkSave'), code); } catch (e) { } };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(() => UI.toast('✓', L.t('bkCopied'), 3500), manual); else manual(); } catch (e) { manual(); }
+  }
+  function restoreProgress(done, cancel) {
+    const use = txt => {
+      if (txt === null || txt === undefined || !String(txt).trim()) return;
+      if (!S.readCode(txt)) { UI.toast('✕', L.t('bkBad')); return; }
+      UI.panel({ title: L.t('bkSure'), back: cancel, items: [
+        { label: L.t('yes'), on: () => { if (S.importCode(txt)) { applySettings(); UI.toast('✓', L.t('bkDone')); done(); } else UI.toast('✕', L.t('bkBad')); } },
+        { label: L.t('no'), on: cancel }] });
+    };
+    const ask = () => { let v = null; try { v = window.prompt(L.t('bkPaste'), ''); } catch (e) { } use(v); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(t => (S.readCode(t) ? use(t) : ask()), ask);
+      else ask();
+    } catch (e) { ask(); }
+  }
   function settings(back, focus) {
     const s = st(), sv = () => { S.save(); applySettings(); };
     const re = f => () => settings(back, f);
@@ -1322,6 +1384,8 @@
       { t: 'toggle', label: L.t('haptics'), get: () => s.haptics, set: v => { s.haptics = v; sv(); } },
       { label: L.t('keys'), sub: 'P1 / P2', on: () => keysPanel(() => settings(back, 20)) },
       ...(document.fullscreenEnabled ? [{ label: '⛶ FULLSCREEN', on: () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) { } } }] : []),
+      { label: L.t('bkSave'), sub: L.t('bkSaveSub'), on: () => copyProgress() },
+      { label: L.t('bkLoad'), sub: L.t('bkLoadSub'), on: () => restoreProgress(() => settings(back), re(0)) },
       { label: L.t('resetAll'), on: () => UI.panel({ title: L.t('sure'), back: re(0), items: [{ label: L.t('yes'), on: () => { S.reset(); applySettings(); settings(back); } }, { label: L.t('no'), on: re(0) }] }) },
       { t: 'html', html: '<div class="note">' + UI.esc(L.t('gamepad')) + '<br>KUMITE ’88 v' + VERSION + ' · ' + UI.esc(L.t('saved')) + '</div>' },
       { label: L.t('back'), on: back }
@@ -1431,8 +1495,15 @@
       navigator.serviceWorker.register('./sw.js').then(reg => {
         reg.update().catch(() => { });
         if (!hadController) navigator.serviceWorker.ready.then(() => setTimeout(() => UI.toast('✓', L.t('offlineReady')), 2500));
+        // a home-screen app on iPhone is often resumed, not relaunched: look for a new version every time it comes back
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => { }); });
       }).catch(() => { });
-      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) G.updateReady = true; });
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController) return;
+        G.updateReady = true;
+        // nothing to lose on the title screens: switch to the new version right away; mid-fight it waits for the menu
+        if (G.scene === Cabinet || G.scene === Intro || (G.scene === Menu && document.querySelector('#ui .pn.main'))) location.reload();
+      });
     }
     // test hook
     window.__K88 = { skipToMenu: () => { goFull(); A.unlock(); setScene(Menu); }, kumiteFight, pause: () => pause(G.scene), G, setScene, Menu, Cabinet, Intro, startFlow, Fight, mainMenu, settings, records, runArcade, runVersus, runTraining, runMokuso, runSurvival, kumiteBracket, Ending, VERSION };

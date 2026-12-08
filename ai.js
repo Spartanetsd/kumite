@@ -60,7 +60,7 @@
       const o = this.opp, ph = o.phase();
       return { x: o.x, h: o.h, air: o.air, state: o.state, move: o.move ? o.move.id : null, ph, mt: o.mt, serial: o.moveSerial,
         crouch: o.state === 'crouch' || o.state === 'cblock' || (o.move && o.move.id === 'lp'),
-        block: o.state === 'block' || o.state === 'cblock' || o.state === 'blockstun', down: o.state === 'down' || o.state === 'getup' || o.state === 'fall' };
+        block: o.state === 'block' || o.state === 'cblock' || o.state === 'blockstun', down: o.state === 'down' || o.state === 'getup' || o.state === 'fall' || o.state === 'roll' };
     }
     perceive() { this.ring.push(this.snapshot()); if (this.ring.length > 64) this.ring.shift(); }
     seenNow() {
@@ -110,6 +110,15 @@
       if (!s || !this.m.canAct) { this.plan = null; return o; }
       this.learn(s);
       const dist = Math.abs(s.x - me.x), toward = s.x > me.x ? 'r' : 'l', away = toward === 'r' ? 'l' : 'r';
+      // wake-up: a better fighter does not lie there waiting for you
+      if (me.state === 'down') {
+        if (me.t === 3 && !me.stayDown) {
+          const r = this.rnd(), lv = this.lvlNum || 0, wall = Math.abs(me.x) > 130 && Math.sign(me.x) === -me.face;
+          if (r < 0.1 + lv * 0.07 && !wall && dist < 60) o.cmd = 'roll';
+          else if (r < 0.25 + lv * 0.13) o.pP = 1;
+        }
+        this.plan = null; return o;
+      }
       const R = this.ranges, mvs = MV();
 
       // scheduled late block (parry attempt)
@@ -145,7 +154,7 @@
         }
       }
       // ---- 1c. poke an opponent who walks into range ----
-      const closing = s.state === 'walk' && this.ring.length > 4 && Math.abs(s.x - me.x) < Math.abs(this.ring[Math.max(0, this.ring.length - 1 - Math.round(L.react) - 4)].x - me.x);
+      const closing = (s.state === 'walk' || s.state === 'dash') && this.ring.length > 4 && Math.abs(s.x - me.x) < Math.abs(this.ring[Math.max(0, this.ring.length - 1 - Math.round(L.react) - 4)].x - me.x);
       if (me.free() && closing && !this.plan_is('block') && dist < R.gyk - 2 && dist > 20 && this.rnd() < 0.08 * L.punish * (0.6 + (P.patience || 0.5))) return this.attack(dist < R.jab - 1 ? 'jab' : dist < R.fk - 1 ? 'fk' : 'gyk', o);
       // ---- 2. whiff punish ----
       if (me.free() && s.move && s.ph === 'r' && s.serial !== this.punished && !this.plan_is('block')) {
@@ -250,8 +259,16 @@
     runPlan(o, s, dist, toward, away) {
       const p = this.plan, me = this.me;
       switch (p.type) {
-        case 'approach': if (dist > this.p.range - 6) o[toward] = 1; else this.plan = null; break;
-        case 'retreat': o[away] = 1; break;
+        case 'approach':
+          if (dist > this.p.range - 6) {
+            o[toward] = 1;
+            if (dist > this.p.range + 38 && me.free() && this.frame - (this.lastDash || -99) > 50 && this.rnd() < 0.05 * (0.4 + (this.p.aggr || 0.5)) * (0.5 + (this.lvlNum || 0) * 0.25)) { o.cmd = 'dashF'; this.lastDash = this.frame; }
+          } else this.plan = null;
+          break;
+        case 'retreat':
+          o[away] = 1;
+          if (me.free() && dist < 44 && this.frame - (this.lastDash || -99) > 60 && this.rnd() < 0.035 * (me.tired() ? 2.5 : 1) * (0.4 + (this.lvlNum || 0) * 0.2)) { o.cmd = 'dashB'; this.lastDash = this.frame; }
+          break;
         case 'block': o.B = 1; if (p.low) o.d = 1; break;
         case 'duck': o.d = 1; break;
         case 'dodge': o.cmd = 'dodge'; this.plan = null; break;

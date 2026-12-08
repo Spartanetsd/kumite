@@ -416,15 +416,23 @@
       }
     }
     const gh = St.ghosts[i];
-    if ((f.state === 'attack' && f.move && (f.move.kind === 'k' || f.def.spd > 1.05) && f.mt < f.move.aEnd) || f.state === 'dodge') { if (t % 2 === 0) { gh.push({ rk: p.rk, rp: p.rp, x: f.x, h: f.h, face: f.face, life: 8 }); if (gh.length > 4) gh.shift(); } }
+    if ((f.state === 'attack' && f.move && (f.move.kind === 'k' || f.def.spd > 1.05) && f.mt < f.move.aEnd) || f.state === 'dodge' || (f.state === 'dash' && f.t < 9) || f.state === 'roll') { if (t % 2 === 0) { gh.push({ rk: p.rk, rp: p.rp, x: f.x, h: f.h, face: f.face, life: 8 }); if (gh.length > 4) gh.shift(); } }
     for (let j = gh.length - 1; j >= 0; j--) {
       const e = gh[j]; e.life--; if (e.life <= 0) { gh.splice(j, 1); continue; }
       c.save(); c.globalAlpha = e.life / 8 * 0.22; c.globalCompositeOperation = 'lighter';
       f.set.draw(c, e.rk, e.rp, X(R.cx + e.x), Y(R.ground - e.h), e.face, u); c.restore();
     }
+    // secondary motion (squash & stretch, hit shake, bounce, tumble): a render transform around the feet
+    const fx = f.fx ? f.fx() : null, moved = fx && (fx.ox || fx.oy || fx.rot || fx.sx !== 1 || fx.sy !== 1);
+    if (moved) {
+      c.save(); c.translate(gx + fx.ox * u, gy + fx.oy * u);
+      if (fx.rot) { c.translate(0, fx.py * u); c.rotate(fx.rot); c.translate(0, -fx.py * u); }
+      c.scale(fx.sx, fx.sy); c.translate(-gx, -gy);
+    }
     f.set.draw(c, p.rk, p.rp, gx, gy, f.face, u);
     lightFighter(c, f, fr, gx, gy, hd, u, t);
     if (f.flash > 2) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha = f.flash / 6 * 0.7; f.set.draw(c, p.rk, p.rp, gx, gy, f.face, u); c.restore(); }
+    if (moved) c.restore();
   }
 
   /* ---------------- the odds board of the Kumite pit ---------------- */
@@ -727,7 +735,7 @@
   };
 
   /* ---------------- prewarm sprite frames (time-sliced) ---------------- */
-  const PAIRS = [['stance', 'stance2'], ['stance2', 'stance'], ['walk1', 'walk2'], ['walk2', 'walk3'], ['walk3', 'walk4'], ['walk4', 'walk1'], ['walk2', 'walk1'], ['walk3', 'walk2'], ['walk4', 'walk3'], ['walk1', 'walk4'],
+  const PAIRS = [['stance', 'stance2'], ['stance2', 'stance'], ['stance', 'dash'], ['dash', 'stance'], ['hitl', 'stance'], ['hith2', 'stance'], ['hitm2', 'stance'], ['fall', 'fall2'], ['fall2', 'down'], ['roll', 'kneel'], ['tired', 'tired2'], ['stance', 'tired'],
     ['stance', 'crouch'], ['crouch', 'lblock'], ['stance', 'block'], ['crouch', 'stance'], ['stance', 'dodge'], ['dodge', 'stance'], ['stance', 'hith'], ['hith', 'stance'], ['stance', 'hitm'], ['hitm', 'stance'],
     ['jmp1', 'jmp2'], ['jmp2', 'jmp3'], ['down', 'kneel'], ['kneel', 'stance'], ['feint', 'stance'], ['ready', 'bow'], ['bow', 'ready'], ['ready', 'stance'], ['stance', 'win'], ['stance', 'lose'], ['crouch', 'stance']];
   St.prewarmList = function () {
@@ -744,6 +752,11 @@
       const key = q <= 0 ? a : q >= 1 ? b : a + '>' + b + '@' + q;
       if (!set.has(key) && Ps[a] && Ps[b]) set.frame(key, q <= 0 ? Ps[a] : q >= 1 ? Ps[b] : SP.blend(Ps[a], Ps[b], q));
       if (++P.q >= qs.length) { P.q = 0; P.i++; }
+    }
+    if (P.i >= P.list.length && set.warm) { // the body's own footwork frames
+      if (!P.w) P.w = set.warm();
+      while (P.w.length && performance.now() - t0 < (budgetMs || 4)) { const [k, pose] = P.w.shift(); if (!set.has(k)) set.frame(k, pose); }
+      return !P.w.length;
     }
     return P.i >= P.list.length;
   };

@@ -169,10 +169,15 @@
     for (let i = -2; i <= 2; i++) { const ww = Math.round(rw * Math.sqrt(1 - (i / 2.6) * (i / 2.6))); ctx.fillRect(Math.round(x - ww), y + i, ww * 2, 1); }
   }
   function drawFighter(ctx, f, classic) {
-    const p = f.pose(classic);
-    const gx = R.cx + f.x, gy = R.ground - f.h;
+    const p = f.pose(classic), fx = f.fx ? f.fx() : null;
+    let gx = R.cx + f.x, gy = R.ground - f.h;
+    if (fx) { gx += Math.round(fx.ox); gy += Math.round(fx.oy); }
+    // low-res buffer: whole pixels only, so a tumble turns in exact quarter turns
+    const qr = fx && fx.rot ? Math.round(fx.rot / (Math.PI / 2)) * (Math.PI / 2) : 0;
+    if (qr) { ctx.save(); ctx.translate(Math.round(gx), Math.round(gy + fx.py)); ctx.rotate(qr); ctx.translate(-Math.round(gx), -Math.round(gy + fx.py)); }
     f.set.draw(ctx, p.rk, p.rp, gx, gy, f.face);
     if (f.flash > 3 && !classic) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6; f.set.draw(ctx, p.rk, p.rp, gx, gy, f.face); ctx.restore(); }
+    if (qr) ctx.restore();
   }
   function drawBoxes(ctx, f) {
     const tr = q => [R.cx + q[0], R.ground + q[1]];

@@ -24,6 +24,8 @@
   const MOVE_LIST = ['jab', 'gyk', 'lp', 'fk', 'rh', 'bk', 'sw', 'jk'];
 
   function cap(a, b, r) { return { a, b, r }; }
+  const GAIT_N = 10, GINGA_N = 16, GINGA_T = 66, ROLL_T = 18;
+  const smooth = x => x * x * (3 - 2 * x);
 
   /* ---------------- Fighter ---------------- */
   class Fighter {
@@ -34,7 +36,60 @@
       this.hw = def.look.build === 'heavy' ? 14.5 : def.look.build === 'light' ? 12 : 13;
       this.hpMax = Math.round(100 * (def.vit || 1)); this.stMax = Math.round(100 * (def.sta || 1));
       this.stats = { att: 0, hits: 0, blocked: 0, taken: 0, counters: 0, parries: 0, feintHits: 0, feints: 0, maxCombo: 0, dodges: 0, sweeps: 0, ko: 0 };
+      // footwork geometry measured from this body's own fighting stance
+      const sk = S.skeleton(S.POSES.stance, this.b), L = this.b.th + this.b.sh;
+      this.gaitG = { xF: sk.fl.an[0], xB: sk.nl.an[0], H: -sk.hip[1], S: L * 0.5, lift: 2.3, R: L * 0.985 };
+      this.pc = new Map();
+      this.set.warm = () => { const out = []; for (let i = 0; i < GAIT_N; i++) for (const d of ['f', 'b']) out.push('~w' + d + i); if (this.def.ginga) for (let i = 0; i < GINGA_N; i++) out.push('~gx' + i); return out.map(k => [k, this.pz(k)]); };
       this.reset(order === 0 ? -42 : 42);
+    }
+    /* named pose, or a procedural footwork frame built for this body (cached) */
+    pz(key) {
+      const P = S.POSES; if (P[key]) return P[key];
+      let p = this.pc.get(key); if (p) return p;
+      if (key.charCodeAt(0) === 126) {
+        const n = parseInt(key.slice(3), 10);
+        if (key[1] === 'w') p = this.gaitPose(n / GAIT_N, key[2] === 'b' ? -1 : 1);
+        else if (key[1] === 'g') p = this.gingaPose(n / GINGA_N);
+      }
+      if (!p) p = P.stance;
+      this.pc.set(key, p); return p;
+    }
+    // build a grounded pose from foot targets (x along the facing, lift above the floor) with two-bone IK
+    footPose(o) {
+      const b = this.b, G = this.gaitG, hy = -o.H;
+      const leg = (x, lift, onBall) => {
+        const fa = onBall ? 60 : 90, ay = -(lift + (onBall ? b.ft * Math.cos(fa * Math.PI / 180) + 0.6 : 1.4));
+        const r = S.legIK(o.hx || 0, hy, x, ay, b.th, b.sh); return [r[0], r[1], fa];
+      };
+      void G;
+      return { hx: o.hx || 0, hy, t: o.t, h: o.h || 0, na: o.na, fa: o.fa, nl: leg(o.nl[0], o.nl[1], o.nl[2]), fl: leg(o.fl[0], o.fl[1], o.fl[2]) };
+    }
+    // karate shuffle (yori-ashi): lead foot slides, rear foot follows; synced to distance so feet never skate
+    gaitPose(p, dir) {
+      const G = this.gaitG, Sd = G.S;
+      let xf, xb, lf = 0, lb = 0;
+      if (p < 0.5) { const q = p * 2; xf = G.xF + Sd * smooth(q) - Sd * p; xb = G.xB - Sd * p; lf = G.lift * Math.sin(Math.PI * q); }
+      else { const q = p * 2 - 1; xf = G.xF + Sd - Sd * p; xb = G.xB + Sd * smooth(q) - Sd * p; lb = G.lift * Math.sin(Math.PI * q) * 0.8; }
+      const reach = (x, off) => off + Math.sqrt(Math.max(0, G.R * G.R - x * x));
+      const H = Math.min(G.H - 0.4, reach(xf, 1.4 + lf), reach(xb, 3.4 + lb)) - 0.5 * (1 - Math.cos(4 * Math.PI * p)) * 0.5;
+      const sw = Math.sin(4 * Math.PI * p);
+      return this.footPose({ H, t: (dir > 0 ? 11 : 6) + sw * 1.2, h: dir > 0 ? -2 : 2, na: [22 + sw * 2.5, 118], fa: [62 - sw * 2.5, 74 + sw * 2], nl: [xb, lb, true], fl: [xf, lf, false] });
+    }
+    // capoeira ginga: feet side by side, one foot sweeps back into a low lunge, back to parallel, the other foot — guard swaps sides
+    gingaPose(p) {
+      const G = this.gaitG, H0 = G.H;
+      const K = [ // nlx, flx, H drop, lean, near arm, far arm
+        { nl: -5, fl: -3, d: 4.5, t: 12, na: [26, 112], fa: [64, 72] },
+        { nl: -19, fl: -1, d: 8, t: 27, h: -6, hx: -3, na: [82, 76], fa: [-24, 26] },
+        { nl: -3, fl: -5, d: 4.5, t: 12, na: [64, 72], fa: [26, 112] },
+        { nl: -1, fl: -19, d: 8, t: 27, h: -6, hx: -3, na: [-24, 26], fa: [82, 76] }];
+      const x = p * 4, i = Math.floor(x) % 4, j = (i + 1) % 4, f = smooth(x - Math.floor(x)), A = K[i], B = K[j];
+      const L = (u, v) => u + (v - u) * f, LA = (u, v) => [L(u[0], v[0]), L(u[1], v[1])];
+      const sc = (this.b.th + this.b.sh) / 28, mvN = Math.abs(B.nl - A.nl) > 3, mvF = Math.abs(B.fl - A.fl) > 3, lift = 2.4 * Math.sin(Math.PI * f);
+      const nlx = L(A.nl, B.nl) * sc, flx = L(A.fl, B.fl) * sc;
+      return this.footPose({ hx: L(A.hx || -1, B.hx || -1), H: H0 - L(A.d, B.d), t: L(A.t, B.t), h: L(A.h || 0, B.h || 0), na: LA(A.na, B.na), fa: LA(A.fa, B.fa),
+        nl: [nlx, mvN ? lift : 0, nlx < -12 * sc], fl: [flx, mvF ? lift : 0, flx < -12 * sc] });
     }
     reset(x) {
       this.x = x; this.h = 0; this.vx = 0; this.vy = 0; this.air = false;
@@ -45,6 +100,7 @@
       this.buf = null; this.stun = 0; this.lastPose = 'stance'; this.from = null; this.fromT = 0;
       this.prevTip = null; this.moveSerial = (this.moveSerial || 0); this.autoKick = false; this.flash = 0;
       this.script = null; this.walkV = 0; this.walkPhase = 0; this.wantDash = 0; this.dirHist = []; this._zone = 0; this._tap = null;
+      this.gait = 0; this.gp = 0; this.sq = 0; this.sqv = 0; this.bounced = false; this.wake = null; this.fastUp = false; this.fromRoll = false; this.hitLow = false; this.hitHeavy = false;
     }
     get fwd() { return this.face; }
     free() { return this.state === 'idle' || this.state === 'walk' || this.state === 'crouch' || this.state === 'block' || this.state === 'cblock' || (this.state === 'land' && this.t > 3); }
@@ -57,48 +113,71 @@
     speedMul() { return (this.def.spd || 1) * (this.tired() ? 0.8 : 1); }
 
     /* ---------- pose for sim + render key ---------- */
+    gingaKey() { const n = Math.floor(((this.gp % 1) + 1) % 1 * GINGA_N) % GINGA_N; return '~gx' + n; }
+    walkKey() { const p = ((this.gait % 1) + 1) % 1; return '~w' + ((this.walkDir || 1) < 0 ? 'b' : 'f') + (Math.round(p * GAIT_N) % GAIT_N); }
     pose(classic) {
-      const P = S.POSES; let a = 'stance', b = 'stance', k = 0;
+      let a = 'stance', b = 'stance', k = 0, steps = 4;
       const st = this.state, t = this.t;
       const tw = (from, to, dur) => { a = from; b = to; k = Math.min(1, t / dur); };
       switch (st) {
-        case 'idle': { const c = (t % 80) / 40; a = 'stance'; b = 'stance2'; k = c < 1 ? c : 2 - c; if (this.from) { a = this.from; b = 'stance'; k = Math.min(1, t / 5); if (k >= 1) this.from = null; } break; }
-        case 'walk': case 'dash': {
-          if (st === 'dash' && this.dashDir < 0) {
-            if (t < 3) tw('stance', 'dodge', 3); else if (t < 9) { a = b = 'dodge'; } else { a = 'dodge'; b = 'stance'; k = Math.min(1, (t - 9) / 5); }
-            break;
-          }
-          const seq = ['walk1', 'walk2', 'walk3', 'walk4'];
-          const ph = this.walkPhase || 0, n = Math.floor(ph);
-          let i = ((n % 4) + 4) % 4, j = (i + 1) % 4;
-          if ((this.walkDir || 1) < 0) { i = 3 - i; j = (i + 3) % 4; }
-          a = seq[i]; b = seq[j]; k = ph - n;
+        case 'idle': {
+          if (this.def.ginga && !this.tired()) { a = b = this.gingaKey(); }
+          else if (this.tired()) { const c = (t % 36) / 18; a = 'tired'; b = 'tired2'; k = c < 1 ? c : 2 - c; }
+          else { const c = (t % 80) / 40; a = 'stance'; b = 'stance2'; k = c < 1 ? c : 2 - c; }
+          if (this.from) { const base = k < 0.5 ? a : b; a = this.from; b = base; k = Math.min(1, t / 6); k = smooth(k); if (t >= 6) this.from = null; }
           break;
         }
+        case 'walk': { const wk = this.walkKey(); a = b = wk; if (this.from && t < 5) { a = this.from; k = t / 5; } else this.from = null; break; }
+        case 'dash':
+          if (this.dashDir < 0) { if (t < 3) tw(this.from || 'stance', 'dodge', 3); else if (t < 9) { a = b = 'dodge'; } else { a = 'dodge'; b = 'stance'; k = Math.min(1, (t - 9) / 5); } }
+          else { if (t < 3) tw(this.from || 'stance', 'dash', 3); else if (t < 8) { a = b = 'dash'; } else { a = 'dash'; b = 'stance'; k = smooth(Math.min(1, (t - 8) / 5)); } }
+          break;
         case 'crouch': tw(this.from || 'stance', 'crouch', 4); break;
         case 'cblock': tw('crouch', 'lblock', 3); break;
-        case 'block': tw('stance', 'block', 3); break;
+        case 'block': tw(this.from && this.from !== 'block' ? this.from : 'stance', 'block', 3); break;
         case 'blockstun': a = b = this.crouchBlock ? 'lblock' : 'block'; break;
-        case 'prejump': tw('stance', 'crouch', 4); break;
+        case 'prejump': tw(this.from || 'stance', 'crouch', 3); break;
         case 'air': if (this.vy > 1.2) { a = b = 'jmp1'; } else if (this.vy > -1.2) { tw('jmp1', 'jmp2', 6); } else { a = 'jmp2'; b = 'jmp3'; k = Math.min(1, (-this.vy - 1.2) / 2); } break;
-        case 'land': tw('crouch', 'stance', 6); break;
-        case 'dodge': if (t < 4) tw('stance', 'dodge', 4); else if (t < 14) { a = b = 'dodge'; } else { a = 'dodge'; b = 'stance'; k = Math.min(1, (t - 14) / 8); } break;
-        case 'hit': { const hp = this.hitHigh ? 'hith' : 'hitm'; if (t < 3) tw(this.from || 'stance', hp, 3); else { a = hp; b = 'stance'; k = Math.max(0, (t - this.stun * 0.55) / (this.stun * 0.45)); } break; }
-        case 'stagger': a = b = 'stagger'; if (t > this.stun - 8) { b = 'stance'; k = (t - (this.stun - 8)) / 8; } break;
-        case 'fall': a = b = 'fall'; break;
+        case 'land': tw('crouch', 'stance', this.landLag > 6 ? 9 : 6); k = smooth(k); break;
+        case 'dodge': if (t < 4) tw(this.from || 'stance', 'dodge', 4); else if (t < 11) { a = b = 'dodge'; } else { a = 'dodge'; b = 'stance'; k = smooth(Math.min(1, (t - 11) / 6)); } break;
+        case 'hit': {
+          const hp = this.hitLow ? 'hitl' : this.hitHigh ? (this.hitHeavy ? 'hith2' : 'hith') : (this.hitHeavy ? 'hitm2' : 'hitm');
+          const hold = this.stun * 0.5;
+          if (t < hold) { a = b = hp; } else { a = hp; b = 'stance'; k = smooth(Math.min(1, (t - hold) / (this.stun - hold))); }
+          break;
+        }
+        case 'stagger': a = b = 'stagger'; if (t > this.stun - 8) { b = 'stance'; k = smooth((t - (this.stun - 8)) / 8); } break;
+        case 'fall':
+          if (this.bounced) { a = 'fall2'; b = 'down'; k = Math.max(0, Math.min(1, 1 - this.h / 5)); }
+          else if (this.vy > 0.6) { a = b = 'fall'; }
+          else { a = 'fall'; b = 'fall2'; k = Math.min(1, (0.6 - this.vy) / 2.4); }
+          break;
         case 'down': a = b = 'down'; break;
-        case 'getup': if (t < 10) tw('down', 'kneel', 10); else { a = 'kneel'; b = 'stance'; k = Math.min(1, (t - 10) / 10); } break;
+        case 'roll': if (t > ROLL_T - 4) { a = 'roll'; b = 'kneel'; k = (t - (ROLL_T - 4)) / 4; } else { a = b = 'roll'; } break;
+        case 'getup': {
+          const d1 = this.fromRoll ? 0 : this.fastUp ? 6 : 10, d2 = this.fastUp ? 8 : 10;
+          if (t < d1) tw('down', 'kneel', d1); else { a = 'kneel'; b = 'stance'; k = smooth(Math.min(1, (t - d1) / d2)); }
+          break;
+        }
         case 'feint': tw('feint', 'stance', 8); break;
         case 'ready': a = b = 'ready'; break;
         case 'bow': if (t < 14) tw('ready', 'bow', 14); else if (t < 34) { a = b = 'bow'; } else { a = 'bow'; b = 'ready'; k = Math.min(1, (t - 34) / 14); } break;
-        case 'toStance': tw('ready', 'stance', 10); break;
+        case 'toStance': tw('ready', 'stance', 10); k = smooth(k); break;
         case 'win': { const c = Math.floor(t / 20) % 2; tw('stance', 'win', 10); if (t > 10) { a = c ? 'win' : 'win2'; b = a; k = 0; } break; }
         case 'lose': tw(this.h > 0 ? 'fall' : 'stance', 'lose', 16); if (this.wasDown) { a = 'down'; b = 'lose'; k = Math.min(1, t / 30); } break;
         case 'attack': {
           const m = this.move; let acc = 0, prev = this.from || 'stance';
           a = b = m.keys[m.keys.length - 1][0];
-          for (const key of m.keys) {
-            if (this.mt < acc + key[1]) { a = prev; b = key[0]; k = (this.mt - acc) / key[1]; break; }
+          for (let i = 0; i < m.keys.length; i++) {
+            const key = m.keys[i];
+            if (this.mt < acc + key[1]) {
+              a = prev; b = key[0]; let x = (this.mt - acc) / key[1];
+              const nx = m.keys[i + 1];
+              // anticipation: settle into the chamber, then snap into the strike; recovery eases home
+              if (key[2] === 's') x = nx && nx[2] === 's' ? 1 - (1 - x) * (1 - x) : x * x;
+              else if (key[2] === 'r') x = smooth(x);
+              k = x; break;
+            }
             acc += key[1]; prev = key[0];
           }
           if (m.air && this.mt >= m.aEnd) { a = b = 'jmp3'; k = 0; }
@@ -106,13 +185,29 @@
         }
       }
       if (a === b) k = 0;
-      const pa = P[a], pb = P[b];
+      if (a !== b && (a.charCodeAt(0) === 126 || b.charCodeAt(0) === 126)) steps = 2; // footwork frames blend in two steps (keeps the sprite cache small)
+      const pa = this.pz(a), pb = this.pz(b);
       const sim = k <= 0 ? pa : k >= 1 ? pb : S.blend(pa, pb, k);
       let rk, rp;
-      if (classic) { const n = k < 0.5 ? a : b; rk = n; rp = P[n]; }
-      else { const q = Math.round(k * 4) / 4; rk = q <= 0 ? a : q >= 1 ? b : a + '>' + b + '@' + q; rp = q <= 0 ? pa : q >= 1 ? pb : S.blend(pa, pb, q); }
+      if (classic) { const n = k < 0.5 ? a : b; rk = n; rp = n === a ? pa : pb; }
+      else { const q = Math.round(k * steps) / steps; rk = q <= 0 ? a : q >= 1 ? b : a + '>' + b + '@' + q; rp = q <= 0 ? pa : q >= 1 ? pb : S.blend(pa, pb, q); }
       this.curPoseName = k < 0.5 ? a : b;
       return { sim, rk, rp };
+    }
+    /* render-only secondary motion: squash & stretch, hit shake, idle bounce, roll tumble */
+    fx() {
+      const sq = Math.max(-0.14, Math.min(0.2, this.sq || 0));
+      let ox = 0, oy = 0, sy = 1 - sq, sx = 1 + sq * 0.6, rot = 0, py = 0;
+      const st = this.state;
+      if (this.hitstop > 0 && (st === 'hit' || st === 'blockstun' || st === 'fall' || st === 'stagger')) ox = ((this.hitstop & 1) ? 1 : -1) * Math.min(st === 'blockstun' ? 0.8 : 1.8, 0.5 + this.hitstop * 0.16);
+      if (st === 'idle' && this.def.bounce && !this.tired() && !this.from) {
+        const ph = ((this.life || 0) % 30) / 30, hop = Math.max(0, Math.sin(ph * Math.PI * 2));
+        oy = -hop * this.def.bounce; if (hop < 0.25) { const c = (0.25 - hop) * 0.12; sy *= 1 - c; sx *= 1 + c * 0.6; }
+      }
+      if (st === 'roll') { rot = -this.face * Math.min(1, this.t / (ROLL_T - 3)) * Math.PI * 2; py = -10; }
+      // the gait is drawn from a handful of frames; slide the drawing by the leftover so the planted foot stays nailed to the floor
+      if (st === 'walk' && !this.from) { const ph = ((this.gait % 1) + 1) % 1, pq = Math.round(ph * GAIT_N) / GAIT_N; ox += this.face * this.gaitG.S * (pq - ph); }
+      return { ox, oy, sx, sy, rot, py };
     }
     skel(pose) {
       const s = S.skeleton(pose || this.pose(true).sim, this.b);
@@ -159,13 +254,19 @@
       if (btn === 'K') return dirs.d ? 'sw' : dirs.u ? 'jumpkick' : fwd ? 'rh' : back ? 'bk' : 'fk';
       return null;
     }
+    advanceGait(v, m) {
+      const g0 = this.gait; this.gait += v / this.gaitG.S;
+      if (Math.abs(v) > 0.2 && Math.floor(this.gait * 2) !== Math.floor(g0 * 2)) m.emit('step', { f: this });
+    }
     doAction(act, m, dirs) {
-      if (act === 'dodge') { this.state = 'dodge'; this.t = 0; this.vx = -this.face * 3.35; this.walkV = 0; if (this.rules.stamina) this.st = Math.max(0, this.st - 6); m.emit('dodge', { f: this }); return; }
+      if (act === 'dashF' || act === 'dashB') { this.dashDir = act === 'dashF' ? 1 : -1; this.state = 'dash'; this.t = 0; this.from = this.curPoseName || 'stance'; this.sq = 0.05; this.sqv = -0.02; m.emit('dash', { f: this, dir: this.dashDir }); return; }
+      if (act === 'rise' || act === 'roll') return;
+      if (act === 'dodge') { this.from = this.curPoseName || 'stance'; this.state = 'dodge'; this.t = 0; this.vx = -this.face * 3.35; this.walkV = 0; if (this.rules.stamina) this.st = Math.max(0, this.st - 6); m.emit('dodge', { f: this }); return; }
       if (act === 'jumpkick') { this.jump(m, dirs, true); return; }
       this.startMove(act, m);
     }
     jump(m, dirs, kick) {
-      this.state = 'prejump'; this.t = 0; this.autoKick = !!kick;
+      this.from = this.curPoseName || 'stance'; this.state = 'prejump'; this.t = 0; this.autoKick = !!kick; this.sqv += 0.03;
       const fwd = this.face > 0 ? dirs.r : dirs.l, back = this.face > 0 ? dirs.l : dirs.r;
       this.jdir = fwd ? 1 : back ? -1 : 0;
       if (this.rules.stamina) this.st = Math.max(0, this.st - 6);
@@ -175,6 +276,8 @@
       if (this.flash > 0) this.flash--;
       if (this.hitstop > 0) { this.hitstop--; return; }
       this.t++; this.life = (this.life || 0) + 1; if (this.blockAge < 99) this.blockAge++;
+      this.sqv += -0.3 * this.sq - 0.34 * this.sqv; this.sq += this.sqv; if (Math.abs(this.sq) < 0.002 && Math.abs(this.sqv) < 0.002) this.sq = this.sqv = 0;
+      if (this.state === 'idle') this.gp += 1 / GINGA_T;
       if (this.counterWin > 0) this.counterWin--;
       if (this.feintWin > 0) this.feintWin--;
       const spd = this.speedMul();
@@ -240,7 +343,7 @@
       this._cancel = tryAct;
       // stamina regen
       if (this.rules.stamina) {
-        const rg = this.state === 'idle' ? 0.24 : this.state === 'walk' || this.state === 'dash' ? 0.12 : this.state === 'crouch' ? 0.3 : (this.state === 'down' || this.state === 'getup') ? 0.35 : this.state === 'block' ? 0.18 : 0;
+        const rg = this.state === 'idle' ? 0.24 : this.state === 'walk' || this.state === 'dash' ? 0.12 : this.state === 'crouch' ? 0.3 : (this.state === 'down' || this.state === 'getup' || this.state === 'roll') ? 0.35 : this.state === 'block' ? 0.18 : 0;
         this.st = Math.min(this.stMax, this.st + rg * (this.def.rec || 1));
       }
       if (this.script) { this.runScript(m); PH.integrate(this); return; }
@@ -258,8 +361,8 @@
         if (Math.abs(nv) < 0.03 && Math.abs(target) < 0.03) nv = 0;
         this.walkV = nv; this.x += this.face * nv;
         const adv = 0.22 + Math.abs(nv) * 0.72;
-        const prevPh = this.walkPhase || 0; this.walkPhase = prevPh + adv;
-        if (Math.abs(nv) > 0.25 && Math.floor(this.walkPhase / 2) !== Math.floor(prevPh / 2)) m.emit('step', { f: this });
+        this.walkPhase = (this.walkPhase || 0) + adv;
+        this.advanceGait(nv, m);
         this.walkDir = nv >= 0 ? 1 : -1;
         return nv;
       };
@@ -294,7 +397,7 @@
         case 'prejump':
           if (this.t >= 4) {
             this.state = 'air'; this.t = 0; this.air = true; this.vy = PH.JUMP_V; this.h = 0.1;
-            this.vx = this.jdir * 1.85 * this.face; m.emit('jump', { f: this });
+            this.vx = this.jdir * 1.85 * this.face; m.emit('jump', { f: this }); this.sq = -0.06; this.sqv = -0.05;
           }
           break;
         case 'air':
@@ -306,14 +409,14 @@
             if (id === 'jk' || id === 'ap') { this.buf = null; this.startMove(id, m); }
           }
           break;
-        case 'land': if (this.t >= (this.landLag || 5)) { this.state = 'idle'; this.t = 0; this.from = 'crouch'; this.landLag = 5; } break;
+        case 'land': if (this.t >= (this.landLag || 5)) { this.state = 'idle'; this.t = 0; this.from = this.curPoseName || 'crouch'; this.landLag = 5; } break;
         case 'dash': {
           const burst = (this.t < 7 ? 3.15 : 1.4) * Math.min(1.12, wsBase);
           this.walkV = this.dashDir * burst; this.x += this.face * this.walkV;
           this.walkPhase = (this.walkPhase || 0) + 1.2; this.walkDir = this.dashDir;
           if (this.t > 3 && tryAct()) break;
           if (this.t > 3 && inp && (inp.B || inp.cmd === 'block')) { this.state = crouchHold ? 'cblock' : 'block'; this.t = 0; this.blockAge = 0; this.walkV *= 0.25; break; }
-          if (this.t >= 12) { this.state = 'idle'; this.t = 0; this.from = this.dashDir < 0 ? 'dodge' : 'stance'; this.walkV *= 0.3; }
+          if (this.t >= 12) { this.state = 'idle'; this.t = 0; this.from = this.curPoseName || 'stance'; this.walkV *= 0.3; if (this.dashDir > 0) this.sqv += 0.03; }
           break;
         }
         case 'dodge':
@@ -321,19 +424,39 @@
           if (this.t >= 16) { this.state = 'idle'; this.t = 0; this.from = 'stance'; }
           break;
         case 'feint': if (this.t >= 7) { this.state = 'idle'; this.t = 0; this.from = 'feint'; } break;
-        case 'hit': if (this.t >= this.stun) { this.state = 'idle'; this.t = 0; this.from = this.hitHigh ? 'hith' : 'hitm'; } break;
+        case 'hit': if (this.t >= this.stun) { this.state = 'idle'; this.t = 0; this.from = this.curPoseName || 'stance'; } break;
         case 'blockstun': if (this.t >= this.stun) { this.state = this.crouchBlock ? 'cblock' : 'block'; this.t = 3; } break;
         case 'stagger': if (this.t >= this.stun) { this.state = 'idle'; this.t = 0; this.from = 'stagger'; } break;
-        case 'fall': if (!this.air && this.t > 4) { this.state = 'down'; this.t = 0; m.emit('thud', { f: this }); } break;
-        case 'down': if (this.t >= 34 && !this.stayDown) { this.state = 'getup'; this.t = 0; } break;
-        case 'getup': if (this.t >= 20) { this.state = 'idle'; this.t = 0; this.from = 'stance'; } break;
+        case 'fall': if (!this.air && this.t > 4) { this.state = 'down'; this.t = 0; this.wake = null; m.emit('thud', { f: this, settle: this.bounced ? 1 : 0 }); this.sq = 0.06; this.sqv = 0.04; } break;
+        case 'down': {
+          // wake-up: tap any button to spring up sooner, hold back + button to roll away
+          if (!this.stayDown && !this.wake && this.t >= 2 && inp && (inp.pP || inp.pK || inp.pB || inp.pD || inp.cmd === 'rise' || inp.cmd === 'roll')) {
+            this.wake = inp.cmd === 'roll' || local < -0.3 ? 'roll' : 'rise'; this.buf = null;
+          }
+          const need = this.wake === 'roll' ? 7 : this.wake === 'rise' ? 14 : 34;
+          if (this.t >= need && !this.stayDown) {
+            if (this.wake === 'roll') { this.state = 'roll'; this.t = 0; m.emit('roll', { f: this }); }
+            else { this.state = 'getup'; this.t = 0; this.fastUp = this.wake === 'rise'; this.fromRoll = false; }
+            this.wake = null;
+          }
+          break;
+        }
+        case 'roll':
+          this.x -= this.face * (this.t < ROLL_T - 4 ? 2.05 : 0.5);
+          if (this.t >= ROLL_T) { this.state = 'getup'; this.t = 0; this.fromRoll = true; this.fastUp = true; this.buf = null; }
+          break;
+        case 'getup': {
+          const dur = (this.fromRoll ? 0 : this.fastUp ? 6 : 10) + (this.fastUp ? 8 : 10);
+          if (this.t >= dur) { this.state = 'idle'; this.t = 0; this.from = 'stance'; this.fastUp = this.fromRoll = false; }
+          break;
+        }
       }
       // free actions: walk speed follows the stick, block can creep, dash on a double tap
       if (this.free() && m.canAct) {
         let acted = tryAct();
         if (!acted && this.wantDash) {
           this.dashDir = this.wantDash > 0 ? 1 : -1; this.wantDash = 0;
-          this.state = 'dash'; this.t = 0; this.from = this.curPoseName || 'stance';
+          this.state = 'dash'; this.t = 0; this.from = this.curPoseName || 'stance'; this.sq = 0.05; this.sqv = -0.02;
           m.emit('dash', { f: this, dir: this.dashDir });
           acted = true;
         }
@@ -342,7 +465,7 @@
           const prev = this.state;
           if (wantBlock) {
             const ns = crouchHold ? 'cblock' : 'block';
-            if (prev !== 'block' && prev !== 'cblock') this.blockAge = 0;
+            if (prev !== 'block' && prev !== 'cblock') { this.blockAge = 0; this.from = this.curPoseName || 'stance'; }
             if (prev !== ns) { this.state = ns; this.t = 0; }
             if (!crouchHold) slide(0.62); else this.walkV *= 0.4;
           } else if ((dirs.u || ay < -0.74) && !this.air) { this.walkV = 0; this.jump(m, dirs, false); }
@@ -351,9 +474,9 @@
             this.walkV *= 0.45;
           } else {
             const nv = slide(1);
-            if (Math.abs(nv) > 0.08) { if (prev !== 'walk') { this.state = 'walk'; this.t = 0; } }
+            if (Math.abs(nv) > 0.08) { if (prev !== 'walk') { this.from = this.curPoseName || 'stance'; this.state = 'walk'; this.t = 0; } }
             else if (prev !== 'idle') {
-              this.from = prev === 'crouch' ? 'crouch' : prev === 'block' ? 'block' : prev === 'cblock' ? 'lblock' : prev === 'walk' || prev === 'dash' ? null : this.curPoseName;
+              this.from = prev === 'crouch' ? 'crouch' : prev === 'block' ? 'block' : prev === 'cblock' ? 'lblock' : this.curPoseName;
               if (prev === 'land') this.from = 'crouch';
               this.state = 'idle'; this.t = 0;
             }
@@ -365,9 +488,14 @@
         const cap = 2.15, along = this.vx * this.face;
         if (along > cap) this.vx = this.face * cap; else if (along < -cap) this.vx = -this.face * cap;
       }
+      const vyIn = this.vy - PH.G;
       const ev = PH.integrate(this);
-      if (ev === 'land' && this.state === 'air') { this.state = 'land'; this.t = 0; this.landLag = 5; m.emit('land', { f: this }); }
-      if (ev === 'land' && this.state === 'attack' && this.move.air) { this.state = 'land'; this.t = 0; this.landLag = this.hitConfirmed ? 6 : 11; m.emit('land', { f: this }); }
+      if (ev === 'land' && this.state === 'air') { this.state = 'land'; this.t = 0; this.landLag = 5; m.emit('land', { f: this }); this.sq = 0.1; this.sqv = 0.03; }
+      if (ev === 'land' && this.state === 'attack' && this.move.air) { this.state = 'land'; this.t = 0; this.landLag = this.hitConfirmed ? 6 : 11; m.emit('land', { f: this }); this.sq = 0.12; this.sqv = 0.03; }
+      if (ev === 'land' && this.state === 'fall' && !this.bounced && vyIn < -2) { // the body bounces once off the floor
+        this.bounced = true; this.air = true; this.h = 0.1; this.vy = Math.min(1.7, -vyIn * 0.34); this.vx *= 0.55;
+        this.sq = 0.16; this.sqv = 0; m.emit('thud', { f: this });
+      }
       if (this.face !== 0 && this.free() && opp) this.face = opp.x >= this.x ? 1 : -1;
     }
     runScript(m) {
@@ -375,7 +503,7 @@
       if (s.type === 'walkto') {
         const d = s.x - this.x;
         if (Math.abs(d) < 1.2) { this.x = s.x; this.script = null; this.state = s.then || 'ready'; this.t = 0; }
-        else { this.state = 'walk'; this.walkDir = Math.sign(d) === this.face ? 1 : -1; this.x += Math.sign(d) * 1.2; this.walkPhase = (this.walkPhase || 0) + 0.85; if (Math.floor(this.walkPhase) % 2 === 0 && this.t % 8 === 0) m.emit('step', { f: this }); }
+        else { this.state = 'walk'; this.walkDir = Math.sign(d) === this.face ? 1 : -1; this.x += Math.sign(d) * 1.2; this.walkPhase = (this.walkPhase || 0) + 0.85; this.advanceGait(Math.sign(d) * this.face * 1.2, m); }
       } else if (s.type === 'hold') { if (s.state && this.state !== s.state) { this.state = s.state; this.t = 0; } }
     }
 
@@ -392,13 +520,14 @@
       const pushDir = att.face;
       const kd = ko || (mv.kd && (r.health ? true : mv.id === 'sw'));
       this.move = null; this.buf = null; this.combo = 0;
+      this.hitLow = mv.h === 'low'; this.hitHeavy = !!info.heavy; this.bounced = false; this.wake = null;
       if (kd) {
         this.state = 'fall'; this.t = 0; this.air = true; this.vy = mv.id === 'sw' ? 1.6 : 2.4; this.h = Math.max(this.h, 1);
         this.vx = pushDir * (mv.id === 'sw' ? 0.6 : 1.6); this.stayDown = ko || m.rules.stopOnPoint;
         if (ko) this.stats.ko++;
       } else {
         this.state = 'hit'; this.t = 0; this.stun = mv.hs + (info.counter ? 6 : 0); this.hitHigh = mv.h === 'high';
-        this.from = this.curPoseName;
+        this.from = this.curPoseName; this.sq = info.heavy ? 0.07 : 0.035; this.sqv = 0;
         if (this.air) { this.state = 'fall'; this.vy = 1.5; this.vx = pushDir * 1.2; this.stayDown = m.rules.stopOnPoint; }
         else {
           this.vx = pushDir * mv.push * 0.32;
@@ -419,7 +548,7 @@
     const st = a.strike(ska);
     const tip = st.b;
     // defender invulnerability
-    if (d.state === 'down' || d.state === 'getup' || (d.state === 'fall' && d.stayDown)) { a.prevTip = tip; return null; }
+    if (d.state === 'down' || d.state === 'getup' || d.state === 'roll' || (d.state === 'fall' && d.stayDown)) { a.prevTip = tip; return null; }
     const skd = d.skel(d.pose(true).sim);
     const hurt = d.hurt(skd);
     let hit = false;
@@ -449,7 +578,7 @@
         d.state = d.crouchBlock ? 'cblock' : 'block'; d.counterWin = 40; d.stats.parries++;
         m.emit('parry', { f: d, att: a, x: contact[0], y: contact[1] });
       } else {
-        d.state = 'blockstun'; d.t = 0; d.stun = mv.bs; d.crouchBlock = crouchB;
+        d.state = 'blockstun'; d.t = 0; d.stun = mv.bs; d.crouchBlock = crouchB; d.sq = 0.03; d.sqv = 0;
         d.vx = a.face * mv.push * 0.13;
         if (d.atWall && Math.sign(d.atWall) === a.face) a.vx = -a.face * mv.push * 0.25;
         if (d.rules.health) d.hp = Math.max(1, d.hp - Math.round(mv.dmg * 0.1));
@@ -463,7 +592,7 @@
     const counter = (d.state === 'attack' && d.mt < d.move.aStart) || a.counterWin > 0 || d.state === 'stagger';
     const feintHit = a.feintWin > 0;
     const heavy = mv.pts >= 1 || counter;
-    const res = d.takeHit(a, mv, m, { counter, hitstop: heavy ? 9 : 6 });
+    const res = d.takeHit(a, mv, m, { counter, heavy, hitstop: heavy ? 9 : 6 });
     a.hitConfirmed = true; a.stats.hits++;
     a.combo++; if (a.combo > a.stats.maxCombo) a.stats.maxCombo = a.combo;
     if (counter) a.stats.counters++;

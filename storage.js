@@ -56,6 +56,21 @@
     return t.findIndex(e => e.s === score && e.n === name);
   };
   S.hi = table => { const t = S.data.scores[table]; return t.length ? t[0].s : 50000; };
+  // a portable copy of the whole save: lets progress survive a reinstall of the home-screen app
+  S.exportCode = function () {
+    const bytes = new TextEncoder().encode(JSON.stringify(S.data)); let bin = '';
+    for (let i = 0; i < bytes.length; i += 4096) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 4096));
+    return 'K88-' + btoa(bin);
+  };
+  S.readCode = function (code) {
+    try {
+      code = String(code || '').replace(/\s+/g, ''); if (code.indexOf('K88-') !== 0) return null;
+      const bin = atob(code.slice(4)), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const d = JSON.parse(new TextDecoder().decode(bytes));
+      return d && typeof d === 'object' && d.settings && d.unlocked ? d : null;
+    } catch (e) { return null; }
+  };
+  S.importCode = function (code) { const d = S.readCode(code); if (!d) return false; S.data = merge(DEF(), d); S.save(true); return true; };
   S.reset = function () { const keep = S.data.settings; S.data = DEF(); S.data.settings = keep; S.save(true); };
   S.BELT_XP = BELT_XP;
   K.Store = S;

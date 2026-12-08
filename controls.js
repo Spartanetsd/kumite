@@ -211,8 +211,10 @@
       const e = p.e, r = e.base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
       let dx = (x - cx) / R, dy = (y - cy) / R; const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
       // one-pole smooth so a shaky thumb walks instead of stuttering, without lagging a dash
-      e.fx = (e.fx === undefined ? dx : e.fx * 0.28 + dx * 0.72);
-      e.fy = (e.fy === undefined ? dy : e.fy * 0.28 + dy * 0.72);
+      // ...but a decisive flick passes straight through, so a double-tap dash or a jump never gets swallowed
+      const jump = e.fx === undefined || Math.hypot(dx - e.fx, dy - e.fy) > 0.45;
+      e.fx = jump ? dx : e.fx * 0.28 + dx * 0.72;
+      e.fy = jump ? dy : e.fy * 0.28 + dy * 0.72;
       dx = e.fx; dy = e.fy;
       e.knob.style.transform = 'translate(' + (dx * R * 0.62) + 'px,' + (dy * R * 0.62) + 'px)';
       const t = I.touch[e.player];

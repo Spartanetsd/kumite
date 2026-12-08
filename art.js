@@ -4,13 +4,14 @@
 'use strict';
 (function (K) {
   const Art = { ready: false, failed: false, f: null, a: null, cbs: [] };
-  // fighters atlas: 5 x 2 cells of 720x1080 · arenas atlas: 2 x 4 cells of 1440x810
-  const FC = 5, FW = 720, FH = 1080, AC = 2, AW = 1440, AH = 810;
-  const FI = { kai: 0, malone: 1, mori: 2, sungho: 3, oyama: 4, lin: 5, krit: 6, moreau: 7, han: 8, poster: 9 };
+  // fighters atlas: 6 x 2 cells of 720x1080 · arenas atlas: 2 x 4 cells of 1440x810
+  const FW = 720, FH = 1080, AC = 2, AW = 1440, AH = 810;
+  let FC = 6, FN = 12; // columns and cells, re-read from the picture itself (an older cached atlas still maps correctly)
+  const FI = { kai: 0, malone: 1, mori: 2, sungho: 3, oyama: 4, lin: 5, krit: 6, moreau: 7, han: 8, poster: 9, tiago: 10 };
   const AI = { dojo: 0, garden: 1, temple: 2, hk: 3, pit: 4, dawn: 5, final: 6, menu: 7 };
   // face centre x, y and crop side, in the 1024x1536 source pixels of each portrait
   const FACE = { kai: [505, 318, 245], malone: [510, 345, 300], mori: [505, 330, 260], sungho: [840, 275, 240], oyama: [500, 190, 280],
-    lin: [525, 170, 280], krit: [470, 330, 260], moreau: [518, 195, 260], han: [497, 295, 300] };
+    lin: [525, 170, 280], krit: [470, 330, 260], moreau: [518, 195, 260], han: [497, 295, 300], tiago: [326, 372, 272] };
   // where the subject of each wide picture sits, so a narrow screen crops around it
   const FOCUS = { menu: [0.66, 0.5], dojo: [0.5, 0.55], garden: [0.5, 0.6], temple: [0.5, 0.55], hk: [0.5, 0.55], pit: [0.5, 0.55], dawn: [0.45, 0.55], final: [0.5, 0.6] };
   // the bare bulb in the menu picture (source fraction) — it breathes
@@ -25,6 +26,7 @@
     });
     Promise.all([load('art-fighters.webp'), load('art-arenas.webp')]).then(([f, a]) => {
       Art.f = f; Art.a = a; Art.ready = true; Art.loading = false;
+      if (f.naturalWidth) { FC = Math.max(1, Math.round(f.naturalWidth / FW)); FN = FC * Math.max(1, Math.round(f.naturalHeight / FH)); }
       const cbs = Art.cbs.splice(0); cbs.forEach(cb => { try { cb(); } catch (e) { } });
     }).catch(() => { Art.failed = true; Art.loading = false; });
   };
@@ -34,7 +36,7 @@
   Art.region = function (key) {
     if (!Art.ready || !key) return null;
     let i, img, w, h, cols;
-    if (key === 'poster' || key.startsWith('f:')) { i = FI[key === 'poster' ? 'poster' : key.slice(2)]; img = Art.f; w = FW; h = FH; cols = FC; }
+    if (key === 'poster' || key.startsWith('f:')) { i = FI[key === 'poster' ? 'poster' : key.slice(2)]; img = Art.f; w = FW; h = FH; cols = FC; if (i >= FN) return null; }
     else { i = AI[key.startsWith('a:') ? key.slice(2) : key]; img = Art.a; w = AW; h = AH; cols = AC; }
     if (i === undefined) return null;
     return { img, x: (i % cols) * w, y: Math.floor(i / cols) * h, w, h };
