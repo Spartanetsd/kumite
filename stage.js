@@ -745,7 +745,7 @@
   };
   St.prewarm = function (set, budgetMs) {
     if (!set || set.k < 2) return true;
-    if (!set._pw) { set._pw = { list: St.prewarmList(), i: 0, q: 0 }; }
+    if (!set._pw) { set._pw = { list: set.paint ? K.Paint.PaintSet.WARM.slice() : St.prewarmList(), i: 0, q: 0 }; }
     const P = set._pw, t0 = performance.now(), Ps = SP.POSES;
     while (P.i < P.list.length && performance.now() - t0 < (budgetMs || 4)) {
       const [a, b] = P.list[P.i], qs = [0, 0.25, 0.5, 0.75, 1], q = qs[P.q];

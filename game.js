@@ -1,10 +1,10 @@
 /* KUMITE '88 — game.js : boot, cabinet intro, scenes, game modes, progression */
 'use strict';
 (function (K) {
-  const VERSION = '1.5.1';
+  const VERSION = '1.6.0';
   const L = K.L, S = K.Store, R = K.Render, A = K.Audio, I = K.Input, UI = K.UI, F = K.Fighters, AR = K.Arenas, SP = K.Sprites, ST = K.Stage, ART = K.Art;
   const useArt = () => !!(ART && ART.ready && R.hd);
-  const lookFor = arena => R.hd ? { hd: true, light: (AR.A[arena] || AR.A.dojo).hd } : null;
+  const lookFor = arena => R.hd ? { hd: true, paint: G.paint, k: Math.max(3, Math.min(4.5, Math.round((R.scale || 3.7) * (R.dpr || 1) * 2) / 2)), light: (AR.A[arena] || AR.A.dojo).hd } : null;
   const G = { scene: null, t: 0, paused: false, full: false, flash: 0, floats: [] };
   K.Game = G; K.VERSION = VERSION;
   const st = () => S.data.settings;
@@ -17,7 +17,7 @@
     L.set(s.lang || L.detect());
     document.body.classList.toggle('crt', !!s.crt);
     document.body.classList.toggle('scan', !!s.scan);
-    R.glow = !!s.glow; R.classic = s.visual === 'classic'; R.hd = !R.classic;
+    R.glow = !!s.glow; R.classic = s.visual === 'classic'; R.hd = !R.classic; G.paint = !R.classic && s.visual !== 'pixel';
     document.body.classList.toggle('classic', R.classic);
     const qmap = { high: [2, 1], medium: [1, 0.8], low: [0, 0.65] };
     if (s.quality && s.quality !== 'auto') { ST.q = qmap[s.quality][0]; R.renderScale = qmap[s.quality][1]; } else if (!G.autoQ) { ST.q = 2; R.renderScale = 1; }
@@ -1362,7 +1362,7 @@
     const re = f => () => settings(back, f);
     UI.panel({ title: L.t('settings'), back, wide: true, focus: focus || 0, items: [
       { t: 'cycle', label: L.t('language'), opts: [['uk', 'УКРАЇНСЬКА'], ['ru', 'РУССКИЙ'], ['en', 'ENGLISH']], get: () => L.lang, set: v => { s.lang = v; sv(); setTimeout(re(0), 0); } },
-      { t: 'cycle', label: L.t('visual'), opts: [['modern', L.t('modern')], ['classic', L.t('classic')]], get: () => s.visual, set: v => { s.visual = v; sv(); } },
+      { t: 'cycle', label: L.t('visual'), opts: [['modern', L.t('modern')], ['pixel', L.t('pixel88')], ['classic', L.t('classic')]], get: () => s.visual, set: v => { s.visual = v; sv(); } },
       { t: 'cycle', label: L.t('quality'), opts: [['auto', L.t('auto')], ['high', L.t('q_high')], ['medium', L.t('q_med')], ['low', L.t('q_low')]], get: () => s.quality || 'auto', set: v => { s.quality = v; G.autoQ = false; sv(); } },
       { t: 'toggle', label: L.t('crt'), get: () => s.crt, set: v => { s.crt = v; sv(); } },
       { t: 'toggle', label: L.t('scan'), get: () => s.scan, set: v => { s.scan = v; sv(); } },

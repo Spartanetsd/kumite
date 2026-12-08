@@ -79,7 +79,7 @@
     belt0: ['White belt', 'Белый пояс', 'Білий пояс'], belt1: ['Yellow belt', 'Жёлтый пояс', 'Жовтий пояс'], belt2: ['Orange belt', 'Оранжевый пояс', 'Помаранчевий пояс'], belt3: ['Green belt', 'Зелёный пояс', 'Зелений пояс'], belt4: ['Blue belt', 'Синий пояс', 'Синій пояс'], belt5: ['Brown belt', 'Коричневый пояс', 'Коричневий пояс'], belt6: ['Black belt', 'Чёрный пояс', 'Чорний пояс'],
     newBelt: ['NEW BELT!', 'НОВЫЙ ПОЯС!', 'НОВИЙ ПОЯС!'], achUnlocked: ['Achievement', 'Достижение', 'Досягнення'], arenaUnlocked: ['Arena unlocked', 'Открыта арена', 'Відкрито арену'], fighterUnlocked: ['Fighter unlocked', 'Открыт боец', 'Відкрито бійця'],
     // settings
-    language: ['LANGUAGE', 'ЯЗЫК', 'МОВА'], visual: ['VISUAL MODE', 'ВИЗУАЛЬНЫЙ РЕЖИМ', 'ВІЗУАЛЬНИЙ РЕЖИМ'], classic: ['CLASSIC 1984', 'CLASSIC 1984', 'CLASSIC 1984'], modern: ['KUMITE 1988', 'KUMITE 1988', 'KUMITE 1988'],
+    language: ['LANGUAGE', 'ЯЗЫК', 'МОВА'], visual: ['VISUAL MODE', 'ВИЗУАЛЬНЫЙ РЕЖИМ', 'ВІЗУАЛЬНИЙ РЕЖИМ'], classic: ['CLASSIC 1984', 'CLASSIC 1984', 'CLASSIC 1984'], modern: ['KUMITE 1988', 'KUMITE 1988', 'KUMITE 1988'], pixel88: ['PIXEL 1988', 'PIXEL 1988', 'PIXEL 1988'],
     blood: ['Blood effects', 'Эффекты крови', 'Ефекти крові'], replayOpt: ['KO replay', 'Повтор нокаута', 'Повтор нокауту'], replay: ['REPLAY', 'ПОВТОР', 'ПОВТОР'],
     introCap: ['UNDERGROUND KUMITE', 'ПОДПОЛЬНОЕ КУМИТЕ', 'ПІДПІЛЬНЕ КУМІТЕ'], introCap2: ['Full contact. One winner.', 'Полный контакт. Один победитель.', 'Повний контакт. Один переможець.'],
     quality: ['Graphics quality', 'Качество графики', 'Якість графіки'], q_high: ['HIGH', 'ВЫСОКОЕ', 'ВИСОКА'], q_med: ['MEDIUM', 'СРЕДНЕЕ', 'СЕРЕДНЯ'], q_low: ['ECONOMY', 'ЭКОНОМ', 'ЕКОНОМ'],

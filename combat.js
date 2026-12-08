@@ -31,7 +31,8 @@
   class Fighter {
     constructor(def, order, rules, classic, lookOpts) {
       this.def = def; this.order = order; this.rules = rules;
-      this.set = new S.SpriteSet(def.look, classic, lookOpts);
+      // painted fighters (KUMITE 1988 look) or the pixel rig (PIXEL 1988, CLASSIC 1984)
+      this.set = (lookOpts && lookOpts.hd && lookOpts.paint && !classic && window.K88.Paint) ? new window.K88.Paint.PaintSet(def.look, { k: lookOpts.k, light: lookOpts.light }) : new S.SpriteSet(def.look, classic, lookOpts);
       this.b = this.set.b;
       this.hw = def.look.build === 'heavy' ? 14.5 : def.look.build === 'light' ? 12 : 13;
       this.hpMax = Math.round(100 * (def.vit || 1)); this.stMax = Math.round(100 * (def.sta || 1));
