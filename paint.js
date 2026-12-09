@@ -495,12 +495,14 @@
     constructor(app, opts) {
       opts = opts || {};
       this.ap = app; this.classic = false; this.paint = true;
-      this.k = Math.max(3, Math.min(4.5, Math.round((opts.k || 3.5) * 2) / 2));
+      this.k = Math.max(3, Math.min(6, Math.round((opts.k || 3.5) * 2) / 2));
       this.b = SP.BUILDS[app.build] || SP.BUILDS.normal;
       this.painter = new Painter(app, opts.light);
       this.slot = Math.round(FW * this.k); this.cols = 4;
       this.map = new Map(); this.atlases = []; this.n = 0; this.clock = 0;
-      this.cap = this.k > 4 ? 96 : 128;
+      // ~40 MB of painted frames per fighter at any sharpness: pages of 4x4 frames, as many pages as fit
+      const page = Math.pow(this.slot * this.cols, 2) * 4;
+      this.cap = Math.max(3, Math.min(8, Math.floor(42e6 / page))) * this.cols * this.cols;
     }
     render(key, pose) {
       const per = this.cols * this.cols;

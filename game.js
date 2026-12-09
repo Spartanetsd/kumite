@@ -1,10 +1,11 @@
 /* KUMITE '88 — game.js : boot, cabinet intro, scenes, game modes, progression */
 'use strict';
 (function (K) {
-  const VERSION = '1.6.0';
+  const VERSION = '1.7.0';
   const L = K.L, S = K.Store, R = K.Render, A = K.Audio, I = K.Input, UI = K.UI, F = K.Fighters, AR = K.Arenas, SP = K.Sprites, ST = K.Stage, ART = K.Art;
   const useArt = () => !!(ART && ART.ready && R.hd);
-  const lookFor = arena => R.hd ? { hd: true, paint: G.paint, k: Math.max(3, Math.min(4.5, Math.round((R.scale || 3.7) * (R.dpr || 1) * 2) / 2)), light: (AR.A[arena] || AR.A.dojo).hd } : null;
+  // painting resolution: what the screen needs at the usual camera distance (the cinema lens sits closer)
+  const lookFor = arena => R.hd ? { hd: true, paint: G.paint, k: Math.max(3, Math.min(G.kMax || 4.5, Math.round((R.scale || 3.7) * (R.dpr || 1) * (ST.cineOn ? 1.18 : 1) * 2) / 2)), light: (AR.A[arena] || AR.A.dojo).hd } : null;
   const G = { scene: null, t: 0, paused: false, full: false, flash: 0, floats: [] };
   K.Game = G; K.VERSION = VERSION;
   const st = () => S.data.settings;
@@ -18,6 +19,7 @@
     document.body.classList.toggle('crt', !!s.crt);
     document.body.classList.toggle('scan', !!s.scan);
     R.glow = !!s.glow; R.classic = s.visual === 'classic'; R.hd = !R.classic; G.paint = !R.classic && s.visual !== 'pixel';
+    ST.cineOn = G.paint; R.dprCap = G.paint && s.quality !== 'medium' && s.quality !== 'low' ? 3 : 2; // KUMITE 1988: the arena photographs as the set, at full Retina sharpness
     document.body.classList.toggle('classic', R.classic);
     const qmap = { high: [2, 1], medium: [1, 0.8], low: [0, 0.65] };
     if (s.quality && s.quality !== 'auto') { ST.q = qmap[s.quality][0]; R.renderScale = qmap[s.quality][1]; } else if (!G.autoQ) { ST.q = 2; R.renderScale = 1; }
@@ -1410,7 +1412,11 @@
     const dt = Math.min(250, now - last); last = now; acc += dt;
     if (R.hd && (st().quality || 'auto') === 'auto' && G.scene && G.scene.drawHD && !document.hidden) {
       G.ema = G.ema === undefined ? dt : G.ema * 0.95 + dt * 0.05; G.slowT = G.ema > 23 ? (G.slowT || 0) + 1 : 0;
-      if (G.slowT > 120 && (ST.q > 0 || R.renderScale > 0.65)) { G.autoQ = true; G.slowT = 0; G.ema = 16; if (ST.q > 1) { ST.q = 1; R.renderScale = 0.8; } else { ST.q = 0; R.renderScale = 0.65; } R.resize(G.full ? null : holeBox()); }
+      // too slow for this screen: first give up pixels (3x → 2x Retina), then effects
+      const base = Math.min(window.devicePixelRatio || 1, R.dprCap || 2), s1 = base > 2.2 ? 2 / base : 0.8;
+      const lv = (R.dprCap || 2) > 2 ? [[2, 1], [2, s1], [1, s1 * 0.85], [0, s1 * 0.7]] : [[2, 1], [1, 0.8], [0, 0.65]];
+      const nx = lv.find(l => l[0] < ST.q || (l[0] === ST.q && l[1] < R.renderScale - 0.01));
+      if (G.slowT > 120 && nx) { G.autoQ = true; G.slowT = 0; G.ema = 16; ST.q = nx[0]; R.renderScale = nx[1]; R.resize(G.full ? null : holeBox()); }
     }
     I.pollPads();
     let n = 0;

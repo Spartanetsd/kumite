@@ -98,7 +98,7 @@
     buf.width = W; buf.height = H; bctx.imageSmoothingEnabled = false;
     bloom.width = Math.ceil(W / 4); bloom.height = Math.ceil(H / 4);
     let cw = vw, ch = vw * H / W; if (ch > vh) { ch = vh; cw = vh * W / H; }
-    const dpr = Math.min(window.devicePixelRatio || 1, 2) * (R.hd ? R.renderScale : 1); R.dpr = dpr;
+    const dpr = Math.min(window.devicePixelRatio || 1, R.hd ? (R.dprCap || 2) : 2) * (R.hd ? R.renderScale : 1); R.dpr = dpr;
     screen.width = Math.round(cw * dpr); screen.height = Math.round(ch * dpr);
     screen.style.width = Math.round(cw) + 'px'; screen.style.height = Math.round(ch) + 'px';
     R.cssW = cw; R.cssH = ch; R.scale = ch / H;
