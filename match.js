@@ -182,50 +182,96 @@
     }
 
     /* ---------- BONUS: flying pottery ---------- */
+    // jars thrown in from both sides on gentle arcs: each crosses its lane (head / body / shins) an arm's length in front of the fighter
     setupBonus() {
-      this.bonus = { spawned: 0, total: 18, broken: 0, missed: 0, next: 50 };
+      const n = 18, kinds = new Array(n).fill('tsubo'), R = this.rand;
+      const put = (k, lo, hi) => { for (let g = 0; g < 60; g++) { const i = lo + Math.floor(R() * (hi - lo + 1)); if (kinds[i] === 'tsubo' && kinds[i - 1] !== 'kin' && kinds[i + 1] !== 'kin') { kinds[i] = k; return; } } };
+      put('kin', 5, 8); put('kin', 12, 16);
+      for (let i = 0; i < 3; i++) put('kame', 3, 17);
+      for (let i = 0; i < 4; i++) put('tokkuri', 2, 17);
+      this.bonus = { spawned: 0, total: n, broken: 0, missed: 0, smashed: 0, next: 60, streak: 0, best: 0, score: 0, kinds, res: new Array(n).fill(0), lastSide: 0, pair: false };
       this.state = 'ready'; this.st = 0; this.f[0].state = 'idle';
+    }
+    // which way to stand: where the stick points; with the stick at rest, toward the jar that arrives first
+    bonusFace(f, inp) {
+      let ax = 0;
+      if (inp) { ax = typeof inp.ax === 'number' && inp.ax !== 0 ? inp.ax : (inp.r ? 1 : 0) - (inp.l ? 1 : 0); }
+      if (Math.abs(ax) > 0.35) return ax > 0 ? 1 : -1;
+      let best = null, bt = 1e9;
+      for (const p of this.pots) {
+        if (!p.alive) continue;
+        const dx = f.x - p.x; if (dx * p.vx <= 0) continue; // already past, flying away
+        const tt = Math.abs(dx) / Math.max(0.3, Math.abs(p.vx)); if (tt < bt) { bt = tt; best = p; }
+      }
+      return best ? (best.x >= f.x ? 1 : -1) : f.face;
+    }
+    potEnd(p, res, o) {
+      const B = this.bonus, f = this.f[0]; p.alive = false; B.res[p.id] = res;
+      const ev = { x: p.x, y: p.y, lane: p.lane, kind: p.kind, vx: p.vx, vy: p.vy, rot: p.rot, r: p.r, id: p.id };
+      if (res === 1) {
+        B.broken++; B.streak++; B.best = Math.max(B.best, B.streak); f.hitDone = true; f.hitConfirmed = true; // a clean break: no whiff lag, and the next strike may chain
+        const pts = p.pts + 100 * Math.min(B.streak - 1, 5); B.score += pts;
+        f.hitstop = p.kind === 'kame' || p.kind === 'kin' ? 6 : 4; this.shake = p.kind === 'kame' ? 5 : 3;
+        const last = B.spawned >= B.total && !this.pots.some(q => q.alive);
+        if (last) { this.slow = 56; this.slowRate = 0.28; this.zoom = { x: p.x, y: p.y, t: 0 }; }
+        else if (p.kind === 'kin') { this.slow = 22; this.slowRate = 0.45; }
+        this.emit('potBreak', Object.assign(ev, { pts, streak: B.streak, dir: o.dir || f.face, last }));
+      } else {
+        B.streak = 0;
+        if (res === 2) { B.missed++; this.emit('potHit', Object.assign(ev, { dir: o.dir })); }
+        else { B.smashed++; if (!o.quiet) this.emit(o.how === 'block' ? 'potBlock' : 'potSmash', ev); }
+      }
     }
     stepBonus(inputs) {
       const f = this.f[0], B = this.bonus;
-      f.step(this.canAct ? this.input(0, inputs) : null, this, null);
-      f.face = 1;
+      const inp = this.canAct ? this.input(0, inputs) : null;
+      if (f.free() && (this.state === 'fight' || this.state === 'ready')) f.face = this.bonusFace(f, inp);
+      f.step(inp, this, null);
       if (f.x < -150) f.x = -150; if (f.x > 150) f.x = 150;
+      if (this.state === 'finale') {
+        if (this.st === 30 && B.broken === B.total) this.call('perfect');
+        if (this.st >= 30 && f.state !== 'win' && f.free() && !f.air) { f.state = 'win'; f.t = 0; }
+        if (this.st >= 150) { this.state = 'done'; this.result = { bonus: true, broken: B.broken, total: B.total, best: B.best, score: B.score }; setTimeout(() => this.emit('end', this.result), 0); }
+        return;
+      }
       if (this.state !== 'fight') return;
       if (B.spawned < B.total && --B.next <= 0) {
-        const side = this.rand() < 0.5 ? -1 : 1, lane = Math.floor(this.rand() * 3);
-        const y = [-52, -34, -10][lane];
-        this.pots.push({ x: side * 220, y, vx: -side * (1.5 + B.spawned * 0.045), lane, alive: true, rot: 0 });
-        B.spawned++; B.next = Math.max(34, 78 - B.spawned * 2.4) + Math.floor(this.rand() * 18);
-        this.emit('potThrow', {});
+        const i = B.spawned, kind = B.kinds[i], K0 = POT[kind];
+        const side = B.pair && B.lastSide ? -B.lastSide : (this.rand() < 0.5 ? -1 : 1); B.pair = false;
+        const lane = Math.floor(this.rand() * 3), ly = lane === 0 ? -52 : lane === 1 ? -34 : -Math.max(10, K0.r * 1.05 + 3);
+        // it crosses its lane height where a strike meets it; the low ones skim, flatter, so they do not hit the floor first
+        const spd = (1.5 + i * 0.045) * K0.v, x0 = side * 228, T = Math.abs(x0 - (f.x + side * 30)) / spd, g = lane === 2 ? 0.0045 : 0.009, y0 = lane === 2 ? ly - 2 - this.rand() * 2 : ly - 6 + this.rand() * 4;
+        this.pots.push({ id: i, kind, r: K0.r, pts: K0.pts, x: x0, y: y0, vx: -side * spd, vy: (ly - y0 - 0.5 * g * T * T) / T, g, lane, alive: true,
+          rot: this.rand() * 6.28, spin: (this.rand() < 0.5 ? -1 : 1) * K0.spin * (0.8 + this.rand() * 0.4) });
+        B.spawned++; B.lastSide = side;
+        B.next = Math.max(38, 80 - B.spawned * 2.3) + Math.floor(this.rand() * 16);
+        if (B.spawned >= 8 && B.spawned < B.total && this.rand() < 0.3) { B.pair = true; B.next = 40 + Math.floor(this.rand() * 9); } // the next one from the other side, close behind
+        this.emit('potThrow', { side, kind, lane });
       }
       const sk = f.skel(f.pose(true).sim), hurt = f.hurt(sk);
       const st = f.state === 'attack' && f.mt >= f.move.aStart && f.mt < f.move.aEnd ? f.strike(sk) : null;
+      const blocking = f.state === 'block' || f.state === 'cblock' || f.state === 'blockstun';
       for (const p of this.pots) {
         if (!p.alive) continue;
-        p.x += p.vx; p.rot += 0.2;
-        // face the nearest pot
-        if (f.free()) f.face = p.x > f.x ? 1 : -1;
-        if (st && PH.segDist(st.a, st.b, [p.x, p.y], [p.x, p.y]) < st.r + 5) { p.alive = false; B.broken++; f.hitstop = 4; this.emit('potBreak', { x: p.x, y: p.y, lane: p.lane }); continue; }
-        const blocking = f.state === 'block' || f.state === 'cblock' || f.state === 'blockstun';
-        if (hurt.some(c => PH.segDist(c.a, c.b, [p.x, p.y], [p.x, p.y]) < c.r + 4.5)) {
-          p.alive = false;
-          if (blocking) { this.emit('potBlock', { x: p.x, y: p.y }); }
-          else { B.missed++; f.state = 'hit'; f.t = 0; f.stun = 18; f.hitHigh = p.lane === 0; this.emit('potHit', { x: p.x, y: p.y }); }
+        p.vy += p.g; p.x += p.vx; p.y += p.vy; p.rot += p.spin;
+        if (st && PH.segDist(st.a, st.b, [p.x, p.y], [p.x, p.y]) < st.r + p.r * 0.85) { this.potEnd(p, 1, { dir: f.face }); continue; }
+        if (hurt.some(c => PH.segDist(c.a, c.b, [p.x, p.y], [p.x, p.y]) < c.r + p.r * 0.7)) {
+          if (blocking) this.potEnd(p, 3, { how: 'block' });
+          else {
+            const dir = p.vx > 0 ? 1 : -1; this.potEnd(p, 2, { dir });
+            if (!f.air) { f.state = 'hit'; f.t = 0; f.stun = 18; f.hitHigh = p.lane === 0; f.hitLow = p.lane === 2; f.move = null; f.buf = null; f.from = f.curPoseName; f.flash = 6; f.sq = 0.05; f.sqv = 0; f.vx = dir * 0.9; }
+          }
           continue;
         }
-        if (Math.abs(p.x) > 240) { p.alive = false; }
+        if (p.y + p.r * 1.05 >= 0) { this.potEnd(p, 3, { how: 'floor' }); continue; } // missed: it smashes on the floor
+        if (Math.abs(p.x) > 300) this.potEnd(p, 3, { quiet: true });
       }
-      // pots passing harmlessly (dodged/ducked) — face handling for multiple pots
       this.pots = this.pots.filter(p => p.alive);
-      if (B.spawned >= B.total && !this.pots.length && this.state === 'fight') {
-        this.state = 'done'; this.canAct = false;
-        f.state = 'win'; f.t = 0;
-        this.result = { bonus: true, broken: B.broken, total: B.total };
-        setTimeout(() => this.emit('end', this.result), 0);
-      }
+      if (B.spawned >= B.total && !this.pots.length) { this.state = 'finale'; this.st = 0; this.canAct = false; }
     }
   }
+  // the vessels: size (world units), score, speed and spin
+  const POT = { tsubo: { r: 6.9, pts: 300, v: 1, spin: 0.07 }, tokkuri: { r: 5.5, pts: 300, v: 1.06, spin: 0.12 }, kame: { r: 8.6, pts: 500, v: 0.86, spin: 0.035 }, kin: { r: 6.2, pts: 1000, v: 1.12, spin: 0.09 } }; // r: as drawn (pottery.js)
 
-  K.Match = Match; K.RULES = RULES; K.rng = rng;
+  K.Match = Match; K.RULES = RULES; K.rng = rng; K.POT = POT;
 })(window.K88 = window.K88 || {});

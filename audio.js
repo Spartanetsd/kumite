@@ -249,7 +249,14 @@
     kiai(t, p) { shout(t, 210 * (p || 1), 0.24, 0.32); },
     judge(t) { shout(t, 150, 0.4, 0.4); },
     potThrow(t) { whoosh(t, 400, 900, 0.4, 0.3); },
-    potBreak(t) { burstN(t, 4200, 0.8, 0.25, 0.6, 'highpass'); for (let i = 0; i < 5; i++) tone(t + i * 0.025, 'square', 1800 + Math.random() * 1600, 0.04, 0.08); thump(t, 160, 0.12, 0.4); },
+    // fired clay: a dry crack, ringing shards, the pieces landing a moment later
+    potBreak(t) { burstN(t, 3400, 0.7, 0.18, 0.62, 'highpass'); burstN(t, 900, 0.9, 0.12, 0.34); thump(t, 170, 0.1, 0.38); for (let i = 0; i < 6; i++) tone(t + Math.random() * 0.05, 'sine', 2300 + Math.random() * 2600, 0.05 + Math.random() * 0.08, 0.07); for (let i = 0; i < 4; i++) tone(t + 0.2 + Math.random() * 0.35, 'sine', 2600 + Math.random() * 2400, 0.04, 0.035); },
+    potBreakBig(t) { burstN(t, 2400, 0.6, 0.26, 0.7, 'highpass'); burstN(t, 520, 0.8, 0.22, 0.5); thump(t, 110, 0.2, 0.6); for (let i = 0; i < 8; i++) tone(t + Math.random() * 0.07, 'sine', 1700 + Math.random() * 2400, 0.06 + Math.random() * 0.1, 0.07); for (let i = 0; i < 6; i++) tone(t + 0.22 + Math.random() * 0.45, 'sine', 2200 + Math.random() * 2600, 0.04, 0.04); },
+    potFloor(t) { thump(t, 95, 0.18, 0.5); burstN(t, 2800, 0.7, 0.2, 0.5, 'highpass'); burstN(t, 400, 0.8, 0.16, 0.3, 'lowpass'); for (let i = 0; i < 6; i++) tone(t + 0.04 + Math.random() * 0.3, 'sine', 2400 + Math.random() * 2400, 0.04, 0.045); },
+    clink(t, p) { tone(t, 'sine', 3300 * (p || 1), 0.05, 0.05); tone(t, 'sine', 5100 * (p || 1), 0.03, 0.025); },
+    coins(t) { for (let i = 0; i < 9; i++) { const f = 2900 + Math.random() * 1500; tone(t + i * 0.045 + Math.random() * 0.03, 'sine', f, 0.18, 0.05); tone(t + i * 0.045, 'sine', f * 1.51, 0.12, 0.025); } },
+    coinHit(t, p) { const f = 3600 * (p || 1); tone(t, 'sine', f, 0.22, 0.05); tone(t, 'sine', f * 1.34, 0.15, 0.03); },
+    splash(t) { const g = gain(0, sfx); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.32, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.38); const bp = filt('bandpass', 1800, 1.2, g); bp.frequency.setValueAtTime(1800, t); bp.frequency.exponentialRampToValueAtTime(520, t + 0.35); noise(t, t + 0.4, bp); },
     bell(t) { [1, 2.4, 3.9, 5.2].forEach((r, i) => tone(t, 'sine', 196 * r, 3.5 - i * 0.6, 0.12 / (i + 1))); },
     ko(t) { thump(t, 60, 0.8, 1); burstN(t, 200, 0.6, 0.8, 0.6, 'lowpass'); },
     thunder(t) { burstN(t, 2600, 0.5, 0.14, 0.22, 'highpass'); const g = gain(0, sfx); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.6, t + 0.1); g.gain.setTargetAtTime(0.0001, t + 0.7, 0.9); noise(t, t + 4.6, filt('lowpass', 150, 0.8, g)); thump(t + 0.04, 46, 1.8, 0.55); for (let i = 1; i < 4; i++) burstN(t + i * 0.5 + Math.random() * 0.25, 80 + Math.random() * 70, 0.7, 1, 0.32 / i, 'lowpass'); },
@@ -258,6 +265,12 @@
     slowHit(t) { thump(t, 52, 1.3, 1); burstN(t, 260, 0.6, 1.1, 0.7, 'lowpass'); tone(t, 'sawtooth', 90, 0.7, 0.22, 28); burstN(t + 0.02, 1400, 0.8, 0.5, 0.18); }
   };
   function sfxPlay(name, p) { if (!A.ok || !ctx || ctx.state !== 'running') return; const f = SFX[name]; if (f) try { f(now() + 0.005, p); } catch (e) { } }
+  // the same sounds, placed left or right (the jars come from both sides; a phone held sideways is stereo)
+  function sfxPan(name, pan, p) {
+    if (!A.ok || !ctx || ctx.state !== 'running') return; const f = SFX[name]; if (!f) return;
+    if (!pan || !ctx.createStereoPanner) return sfxPlay(name, p);
+    const keep = sfx; try { const n = ctx.createStereoPanner(); n.pan.value = Math.max(-1, Math.min(1, pan)); n.connect(keep); sfx = n; f(now() + 0.005, p); } catch (e) { } finally { sfx = keep; }
+  }
 
   /* ---------- judge voice ---------- */
   const SPEAK = { hajime: 'はじめ', yame: 'やめ', ippon: 'いっぽん', wasaari: 'わざあり', shobu: 'しょうぶあり', rei: 'れい', hantei: 'はんてい', aiuchi: 'あいうち', encho: 'えんちょうせん' };
@@ -301,6 +314,6 @@
   function resume() { try { if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') { const pr = ctx.resume(); if (pr && pr.catch) pr.catch(() => { }); } } catch (e) { } }
 
   build();
-  Object.assign(A, { unlock, setVol, play, stop, sfx: sfxPlay, speak, setAmbience, suspend, resume, TRACKS, state: () => (ctx ? ctx.state : 'none') });
+  Object.assign(A, { unlock, setVol, play, stop, sfx: sfxPlay, sfxPan, speak, setAmbience, suspend, resume, TRACKS, state: () => (ctx ? ctx.state : 'none') });
   K.Audio = A;
 })(window.K88 = window.K88 || {});

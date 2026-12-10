@@ -1,7 +1,7 @@
 /* KUMITE '88 — game.js : boot, cabinet intro, scenes, game modes, progression */
 'use strict';
 (function (K) {
-  const VERSION = '1.9.0';
+  const VERSION = '2.0.0';
   const L = K.L, S = K.Store, R = K.Render, A = K.Audio, I = K.Input, UI = K.UI, F = K.Fighters, AR = K.Arenas, SP = K.Sprites, ST = K.Stage, ART = K.Art;
   const useArt = () => !!(ART && ART.ready && R.hd);
   // painting resolution: what the screen needs at the usual camera distance (the cinema lens sits closer)
@@ -19,6 +19,7 @@
     document.body.classList.toggle('crt', !!s.crt);
     document.body.classList.toggle('scan', !!s.scan);
     R.glow = !!s.glow; R.classic = s.visual === 'classic'; R.hd = !R.classic; G.paint = !R.classic && s.visual !== 'pixel';
+    document.body.classList.toggle('cine', !!G.paint); // KUMITE 1988 is film: no scanlines, no tube in front of it
     ST.cineOn = G.paint; R.dprCap = G.paint && s.quality !== 'medium' && s.quality !== 'low' ? 3 : 2; // KUMITE 1988: the arena photographs as the set, at full Retina sharpness
     document.body.classList.toggle('classic', R.classic);
     const qmap = { high: [2, 1], medium: [1, 0.8], low: [0, 0.65] };
@@ -435,20 +436,24 @@
     AR.use(info.arena || Demo.arena || 'dojo', R.W, !R.classic);
     AR.drawBack(c, m, G.t, R.W);
     for (const f of m.f) if (f) R.shadow(c, R.cx + f.x, f.hw + 2, f.h);
-    if (m.pots) for (const p of m.pots) R.shadow(c, R.cx + p.x, 4, -p.y);
+    if (m.pots) for (const p of m.pots) R.shadow(c, R.cx + p.x, Math.round(p.r * 0.8), -p.y);
     const fs = m.f.filter(Boolean).slice().sort((a, b) => (a.state === 'attack') - (b.state === 'attack'));
     for (const f of fs) R.drawFighter(c, f, R.classic);
-    if (m.pots) for (const p of m.pots) drawPot(c, R.cx + p.x, R.ground + p.y, p.rot);
+    if (m.pots) for (const p of m.pots) drawPot(c, R.cx + p.x, R.ground + p.y, p.rot, p.kind, p.r);
     if (info.boxes) for (const f of m.f) if (f) R.drawBoxes(c, f);
     R.drawParts(c, G.paused ? 0 : 1);
     AR.drawFront(c, m, G.t, R.W);
     if (info.hud !== false) R.hud(c, m, info);
     if (m.banner && info.banner !== false) R.banner(c, m.banner, subFor(m.banner.word));
   }
-  function drawPot(c, x, y, rot) {
-    const H = AR.helpers; x = Math.round(x); y = Math.round(y);
-    H.circ(c, x, y, 5, '#5a2a10'); H.circ(c, x, y, 4, '#c86a32'); c.fillStyle = '#e8a060'; c.fillRect(x - 2, y - 3, 2, 1);
-    c.fillStyle = '#5a2a10'; c.fillRect(x - 2, y - 7, 5, 2); c.fillStyle = '#f0e0a0'; c.fillRect(x + Math.round(Math.cos(rot) * 3) - 1, y + Math.round(Math.sin(rot) * 2), 2, 1);
+  const POTC = { tsubo: ['#5a2a10', '#c86a32', '#e8a060', '#ead7ae'], tokkuri: ['#28386a', '#e8ecf0', '#ffffff', '#3050a8'], kame: ['#1c1008', '#4a3020', '#8a6040', '#8c5a38'], kin: ['#6a4008', '#e0a830', '#fff0a0', '#b81e22'] };
+  function drawPot(c, x, y, rot, kind, r) {
+    const H = AR.helpers, C = POTC[kind] || POTC.tsubo, rr = Math.max(4, Math.round(r || 5)); x = Math.round(x); y = Math.round(y);
+    H.circ(c, x, y, rr, C[0]); H.circ(c, x, y, rr - 1, C[1]);
+    c.fillStyle = C[3]; c.fillRect(x - rr + 2, y, rr * 2 - 3, 1);
+    c.fillStyle = C[2]; c.fillRect(x - 2, y - rr + 2, 2, 1);
+    c.fillStyle = C[0]; c.fillRect(x - 2, y - rr - 2, 5, 2);
+    c.fillStyle = C[2]; c.fillRect(x + Math.round(Math.cos(rot) * (rr - 2)) - 1, y + Math.round(Math.sin(rot) * (rr - 3)), 2, 1);
   }
   function ease3(x) { return 1 - Math.pow(1 - x, 3); }
   function subFor(w) { const k = 'c_' + w; return L.T[k] ? L.t(k) : null; }
@@ -603,7 +608,10 @@
     }
     if (mode === 'versus') return pickFighter(L.t('p1') + ' — ' + L.t('selFighter'), a => pickFighter(L.t('p2') + ' — ' + L.t('selFighter'), b =>
       UI.panel({ title: L.t('rules'), back, items: [{ label: L.t('r_sport'), on: () => pickArena(ar => runVersus(a, b, 'sport', ar), back) }, { label: L.t('r_kumite'), on: () => pickArena(ar => runVersus(a, b, 'kumite', ar), back) }] }), back, { def: 'mori' }), back);
-    if (mode === 'training') return pickFighter(L.t('selFighter'), id => pickArena(ar => runTraining(id, ar), back), back);
+    if (mode === 'training') return pickFighter(L.t('selFighter'), id => UI.panel({ title: L.t('training'), back, items: [
+      { icon: '稽', label: L.t('trainPartner'), sub: L.t('d_training'), on: () => pickArena(ar => runTraining(id, ar), back) },
+      { icon: '壺', label: L.t('bonusPractice'), sub: L.t('d_bonusPr'), on: () => pickArena(ar => runBonusPractice(id, ar), back) },
+      { label: L.t('back'), on: back }] }), back);
     if (mode === 'mokuso') return pickFighter(L.t('selFighter'), id => pickArena(ar => runMokuso(id, ar), back), back);
   }
   function playerDef(id) { const d = F.BY_ID[id]; return id === 'kai' ? F.withBelt(d, S.data.belt) : d; }
@@ -755,7 +763,7 @@
       sc.rec = R.hd && !cfg.training && !cfg.mokuso && cfg.mode !== 'survival' && cfg.rules !== 'bonus' ? { buf: [], ev: [], lastSf: -1 } : null;
       const ad = AR.A[cfg.arena] || AR.A.dojo;
       A.play(cfg.mokuso ? 'calm' : cfg.music || ad.music); A.setAmbience(cfg.mokuso ? 'mokuso' : ad.amb);
-      if (cfg.rules === 'bonus') { m.call('bonus'); A.play('bonus'); }
+      if (cfg.rules === 'bonus') { m.call('bonus'); A.play('bonus'); if (R.hd && K.Pottery) { try { K.Pottery.prewarm(!G.paint); } catch (e) { report(e); } } }
     };
     sc.exit = function () { try { if (sc.m) for (const f of sc.m.f) if (f && f.set) f.set.dispose(); } catch (e) { } if (sc.replay) { sc.replay = null; ST.replayCam = null; ST.ts = 1; } document.body.classList.remove('replay'); document.body.classList.remove('ingame'); const lb = $('lessonBar'); if (lb) lb.remove(); I.clear(); A.setAmbience(null); };
     sc.step = function () {
@@ -783,7 +791,7 @@
       drawMatch(c, m, Object.assign({ arena: cfg.arena, boxes: sc.boxes, hud: !cfg.mokuso, banner: !cfg.mokuso }, cfg.info || {}, cfg.infoFn ? cfg.infoFn() : {}));
       for (let i = G.floats.length - 1; i >= 0; i--) { const f = G.floats[i]; f.t++; if (f.t > (f.life || 50)) { G.floats.splice(i, 1); continue; } R.text(c, f.text, f.x, f.y - f.t * (f.rise === undefined ? 0.3 : f.rise), { a: 'c', s: f.s || 1, size: f.size, c: f.c || '#ffd040', sh: '#000', sys: f.sys }); }
       if (cfg.mokuso) mokusoText(c, sc);
-      if (cfg.rules === 'bonus' && m.state === 'fight' && m.st < 140) R.text(c, L.t('bonusLabel'), R.cx, 40, { a: 'c', size: 11, c: '#ffffff', sh: '#000' });
+      if (cfg.rules === 'bonus' && !m.banner && m.state === 'fight' && m.st < 230) { R.text(c, L.t('bonusLabel'), R.cx, 40, { a: 'c', size: 11, c: '#ffffff', sh: '#000' }); R.text(c, L.t('bonusHint'), R.cx, 54, { a: 'c', size: 8, c: '#ffe0c0', sh: '#000', sys: true }); }
     };
     sc.drawHD = function (c) {
       if (sc.replay) { drawReplay(c, sc); return; }
@@ -794,7 +802,11 @@
       ST.floats(c, G.floats);
       const s = c.canvas.height / 216;
       if (cfg.mokuso) { const per = 900, t = sc.t % per, i = Math.floor(sc.t / per) % L.WISDOM.length, a = t < 90 ? t / 90 : t > per - 90 ? (per - t) / 90 : 1; c.save(); c.globalAlpha = Math.max(0, a) * 0.92; ST.txt(c, L.pick(L.WISDOM[i]), c.canvas.width / 2, 30 * s, 8.5 * s, '#fff6e6', 'center', 400, 0.6 * s); c.restore(); }
-      if (cfg.rules === 'bonus' && m.state === 'fight' && m.st < 140) ST.txt(c, L.t('bonusLabel'), c.canvas.width / 2, 46 * s, 9 * s, '#ffffff', 'center', 700, 1 * s);
+      if (cfg.rules === 'bonus' && !m.banner && m.state === 'fight' && m.st < 230) { // after the BONUS STAGE title has gone
+        const a = Math.min(1, m.st > 200 ? (230 - m.st) / 30 : 1); c.save(); c.globalAlpha = a; c.shadowColor = 'rgba(0,0,0,0.85)'; c.shadowBlur = 6 * s;
+        ST.txt(c, L.t('bonusLabel'), c.canvas.width / 2, 48 * s, 10 * s, '#ffffff', 'center', 800, 1 * s);
+        ST.txt(c, L.t('bonusHint'), c.canvas.width / 2, 60 * s, 6 * s, 'rgba(255,236,214,0.95)', 'center', 500, 0.3 * s); c.restore();
+      }
     };
     sc.fx = function () {
       const m = sc.m, fx = { shake: m.shake, flash: G.flash };
@@ -945,15 +957,22 @@
       case 'land': A.sfx('land'); floorFx(cx + ev.f.x, 'land', 0, 4); break;
       case 'thud': if (ev.settle) { A.sfx('land'); floorFx(cx + ev.f.x, 'land', 0, 6); break; } A.sfx('thud'); floorFx(cx + ev.f.x, 'thud', 0, 12); if (!R.hd || !ST.cineFor(sc.cfg.arena)) fxb(cx + ev.f.x, gy, 'quake'); break;
       case 'roll': A.sfx('dodge'); floorFx(cx + ev.f.x, 'roll', ev.f.face, 5); break;
-      case 'call': if (sc.cfg.mokuso) break; A.speak(ev.word); if (ev.word === 'hajime' && (sc.cfg.arena === 'pit' || sc.cfg.arena === 'final' || sc.cfg.arena === 'temple') && m.frame < 400) A.sfx('gong'); if (ev.word === 'shobu' || ev.word === 'time') A.sfx('gong'); break;
+      case 'call': if (sc.cfg.mokuso) break; if (ev.word === 'perfect' && m.kind === 'bonus') { fxb(cx, 0, 'confetti', 46); AR.cheer(1); A.sfx('cheer'); } A.speak(ev.word); if (ev.word === 'hajime' && (sc.cfg.arena === 'pit' || sc.cfg.arena === 'final' || sc.cfg.arena === 'temple') && m.frame < 400) A.sfx('gong'); if (ev.word === 'shobu' || ev.word === 'time') A.sfx('gong'); break;
       case 'point': AR.cheer(0.8); A.sfx('cheer'); if (sc.cfg.onPoint) sc.cfg.onPoint(ev); break;
       case 'ko': A.sfx('ko'); AR.cheer(1); A.sfx('cheer'); if (R.hd) { ST.impactFrame(ev.x, ev.y); if (!ST.cineFor(sc.cfg.arena)) fxb(cx + ev.x, gy + ev.y, 'quake'); else ST.hitLight(ev.x, ev.y, true); } else if (!R.classic) G.flash = 5; m.call('ko', ev.winner); break;
       case 'final': if (R.hd) ST.impactFrame(ev.x, ev.y); break;
       case 'adapt': if (ev.f.order === 1 && sc.cfg.mode !== 'versus') float(L.t('adapt', { n: ev.f.def.name.split(' ').slice(-1)[0].replace(/"/g, ''), m: L.t('m_' + ev.move).toLowerCase() }), R.cx, 46, { sys: true, size: 9, c: '#ffb0a0', rise: 0, life: 150 }); break;
-      case 'potThrow': A.sfx('potThrow'); break;
-      case 'potBreak': A.sfx('potBreak'); fxb(cx + ev.x, gy + ev.y, 'shards'); if (sc.cfg.onPot) sc.cfg.onPot(ev); break;
-      case 'potHit': A.sfx('hit'); fxb(cx + ev.x, gy + ev.y, 'shards'); break;
-      case 'potBlock': A.sfx('block'); fxb(cx + ev.x, gy + ev.y, 'shards'); break;
+      case 'potThrow': A.sfxPan('potThrow', (ev.side || 0) * 0.75); break;
+      case 'potBreak': {
+        const pan = Math.max(-0.8, Math.min(0.8, ev.x / 120)); A.sfxPan(ev.kind === 'kame' ? 'potBreakBig' : 'potBreak', pan); if (ev.kind === 'kin') A.sfxPan('coins', pan); if (ev.kind === 'tokkuri') A.sfxPan('splash', pan);
+        if (R.hd && K.Pottery) { K.Pottery.shatter(ev, 'strike', !G.paint); if (G.paint) ST.hitLight(ev.x, ev.y, ev.kind === 'kin' || ev.kind === 'kame' || ev.last); } else fxb(cx + ev.x, gy + ev.y, 'shards');
+        float('+' + ev.pts, cx + ev.x, gy + ev.y - 12, { c: ev.kind === 'kin' ? '#ffe680' : '#ffd040', s: ev.kind === 'kin' ? 1.15 : 0.85, life: 40, rise: 0.6 });
+        I.haptic(); if (ev.last) A.sfx('chime');
+        if (sc.cfg.onPot) sc.cfg.onPot(ev); break;
+      }
+      case 'potHit': A.sfx('hit'); A.sfx('potBreak'); if (R.hd && K.Pottery) K.Pottery.shatter(ev, 'body', !G.paint); else fxb(cx + ev.x, gy + ev.y, 'shards'); break;
+      case 'potBlock': A.sfx('block'); A.sfx('potBreak'); if (R.hd && K.Pottery) K.Pottery.shatter(ev, 'block', !G.paint); else fxb(cx + ev.x, gy + ev.y, 'shards'); break;
+      case 'potSmash': A.sfxPan('potFloor', Math.max(-0.8, Math.min(0.8, ev.x / 120))); if (R.hd && K.Pottery) K.Pottery.shatter(ev, 'floor', !G.paint); else fxb(cx + ev.x, gy + ev.y, 'shards'); floorFx(cx + ev.x, 'land', 0, 6); break;
       case 'end':
         sc.endEv = ev;
         try { if (sc.rec && sc.rec.keyF !== undefined && R.hd && st().replay !== false && G.scene === sc && startReplay(sc, ev)) break; }
@@ -1065,14 +1084,24 @@
   }
   function bonusStage(run, next) {
     let sc;
-    const cfg = { mode: 'bonus', rules: 'bonus', p1: playerDef(run.fid), arena: 'dawn', info: { bonusLabel: L.t('bonusLabel') },
-      onPot: () => { run.score += 300; },
+    const cfg = { mode: 'bonus', rules: 'bonus', p1: playerDef(run.fid), arena: run.idx >= 6 ? 'temple' : 'dawn', info: { bonusLabel: L.t('bonusLabel'), streakLabel: L.t('potStreak') },
+      onPot: ev => { run.score += ev.pts || 300; },
       onEnd: (ev, m) => {
         const r = m.result, all = r.broken === r.total; if (all) { run.score += 5000; S.award('bonus'); }
         S.addXP(r.broken * 5);
-        resultPanel({ title: 'BONUS', how: L.t('bonusResult') + ': ' + r.broken + '/' + r.total, lines: [[L.t('perfectBonus'), all ? 5000 : 0], [L.t('total'), run.score]], buttons: [[L.t('next'), next]] });
+        resultPanel({ title: 'BONUS', how: L.t('bonusResult') + ': ' + r.broken + '/' + r.total, lines: [[L.t('bestStreak'), r.best || 0], [L.t('perfectBonus'), all ? 5000 : 0], [L.t('total'), run.score]], buttons: [[L.t('next'), next]] });
       } };
     setScene(sc = Fight(cfg));
+  }
+  // the jar stage on its own, from the training menu: any arena, as often as you like
+  function runBonusPractice(fid, arena) {
+    const cfg = { mode: 'bonus', rules: 'bonus', p1: playerDef(fid), arena, info: { bonusLabel: L.t('bonusLabel'), streakLabel: L.t('potStreak') },
+      restart: () => runBonusPractice(fid, arena),
+      onEnd: (ev, m) => {
+        const r = m.result;
+        resultPanel({ title: 'BONUS', how: L.t('bonusResult') + ': ' + r.broken + '/' + r.total, lines: [[L.t('bestStreak'), r.best || 0], [L.t('bScore'), r.score || 0]], buttons: [[L.t('retry'), () => runBonusPractice(fid, arena)], [L.t('menu'), () => setScene(Menu)]] });
+      } };
+    setScene(Fight(cfg));
   }
   function continueScreen(run, yes, no) {
     let done = false;
@@ -1517,7 +1546,7 @@
       });
     }
     // test hook
-    window.__K88 = { skipToMenu: () => { goFull(); A.unlock(); setScene(Menu); }, kumiteFight, pause: () => pause(G.scene), G, setScene, Menu, Cabinet, Intro, startFlow, Fight, mainMenu, settings, records, runArcade, runVersus, runTraining, runMokuso, runSurvival, kumiteBracket, Ending, VERSION };
+    window.__K88 = { skipToMenu: () => { goFull(); A.unlock(); setScene(Menu); }, kumiteFight, pause: () => pause(G.scene), G, setScene, Menu, Cabinet, Intro, startFlow, Fight, mainMenu, settings, records, runArcade, runVersus, runTraining, runMokuso, runSurvival, kumiteBracket, Ending, runBonusPractice, bonusStage, VERSION };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })(window.K88 = window.K88 || {});

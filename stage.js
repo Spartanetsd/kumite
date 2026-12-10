@@ -92,10 +92,11 @@
   St.reset = function () {
     St.cam = { x: R.W / 2 - 70, y: 74, z: 1.02 }; St.fx.length = 0; St.decals.length = 0; St.trails = [new Map(), new Map()]; St.ghosts = [[], []];
     St.impact = 0; St.letter = 0; St.desat = 0; St.sepia = 0; St.kick = 0; St.shakeA = 0; St.wx.length = 0; St.ts = 1; St.replayCam = null; St.lightning = 0;
-    St.flashL = null; St.punch = 0; St.dof = 0; if (St.near) St.near.id = null;
+    St.flashL = null; St.punch = 0; St.dof = 0; if (St.near) St.near.id = null; if (K.Pottery) K.Pottery.reset();
   };
   St.tick = function (m) {
     St.t++; St.smokeT += St.ts;
+    if (K.Pottery && m && m.kind === 'bonus') K.Pottery.step(St.ts);
     if (m && m.f && St.q >= 0) for (const f of m.f) if (f && f.set && f.set.paint) { try { softStep(f, St.ts); arcStep(f); } catch (e) { if (f.soft) f.soft.ch = []; } }
     if (St.flashL) { St.flashL.a *= 0.8; if (St.flashL.a < 0.03) St.flashL = null; }
     if (St.punch > 0) St.punch--;
@@ -116,6 +117,11 @@
         const p = Math.max(0, Math.min(1, 1 - (Math.abs(a) - 42) / 44));
         tx = W / 2 - (1 - p) * 70; ty = lerp(St.cineTop != null ? St.cineTop + 40 : 70, R.ground - 54, ease(p)); tz = lerp(St.cineTop != null ? 1.12 : 1.04, 1.26, ease(p)); k = 0.04;
       } else if (m.state === 'bow') { tz = 1.34; ty = R.ground - 50; k = 0.05; }
+    } else if (fs.length === 1 && m.kind === 'bonus') { // closer: the jars come to us, and the camera leans toward the one that arrives first
+      const f = fs[0]; let best = null, bt = 1e9;
+      for (const p of m.pots || []) { if (!p.alive) continue; const dx = f.x - p.x; if (dx * p.vx <= 0) continue; const tt = Math.abs(dx) / Math.max(0.3, Math.abs(p.vx)); if (tt < bt) { bt = tt; best = p; } }
+      const lead = best ? Math.max(-26, Math.min(26, (best.x - f.x) * 0.22)) * Math.max(0, Math.min(1, 1.6 - bt / 90)) : 0;
+      tx = W / 2 + f.x + lead; tz = St.cineOn ? 1.4 : 1.22;
     } else if (fs.length === 1) { tx = W / 2 + fs[0].x * 0.6; tz = 1.08; }
     if (St.cineOn && m && m.state === 'fight' && fs.length === 2) { tx += Math.sin(St.t * 0.011) * 0.7; ty += Math.sin(St.t * 0.0153 + 1) * 0.45; }
     const slow = m && m.zoom && m.zoom.t < 95;
@@ -123,7 +129,7 @@
     if (slow) { tx = W / 2 + m.zoom.x; tz = 1.5; ty = R.ground + m.zoom.y; k = 0.12; }
     if (m && m.shake) St.shakeA = Math.max(St.shakeA, m.shake * 0.45);
     St.letter += ((slow || (m && (m.state === 'over' || m.state === 'intro' || m.state === 'bow'))) ? 1 - St.letter : -St.letter) * 0.06;
-    St.desat += ((slow && m.zoom.t < 70) ? 1 - St.desat : -St.desat) * 0.1;
+    St.desat += ((slow && m.zoom.t < 70 && m.kind !== 'bonus') ? 1 - St.desat : -St.desat) * 0.1; // the last jar is a celebration, not a knockout
     St.sepia += (0 - St.sepia) * 0.1;
     cam.z += (tz - cam.z) * k; cam.x += (tx - cam.x) * k * 1.2;
     if (m && (m.state === 'intro' || m.state === 'bow')) cam.y += (ty - cam.y) * k;
@@ -912,9 +918,11 @@
       const FL = St.flashL, x0 = X(R.cx + FL.x), y0 = Y(R.ground), r0 = 40 * u * (0.6 + FL.a * 0.4);
       c.save(); c.globalCompositeOperation = 'lighter'; c.translate(x0, y0); c.scale(1, 0.25); const g = c.createRadialGradient(0, 0, 0, 0, 0, r0); g.addColorStop(0, rgba(FL.c, 0.35 * FL.a)); g.addColorStop(1, rgba(FL.c, 0)); c.fillStyle = g; c.fillRect(-r0, -r0, r0 * 2, r0 * 2); c.restore();
     }
+    const PE = m && m.kind === 'bonus' && K.Pottery ? K.Pottery.env(hdF, !(fs[0] && fs[0].set && fs[0].set.paint)) : null;
+    if (PE) K.Pottery.under(c, m, X, Y, u, PE);
     for (const [f, i] of order) drawFighterHD(c, f, i, hdF, X, Y, u, t);
     drawArcs(c, fs, X, Y, u, hdF);
-    if (m && m.pots) for (const p of m.pots) drawPotHD(c, X(R.cx + p.x), Y(R.ground + p.y), p.rot, u);
+    if (PE) K.Pottery.over(c, m, X, Y, u, PE);
     if (!fs.some(f => f.set && f.set.paint)) drawTrails(c, X, Y, u); // painted fighters leave smooth arcs instead (drawArcs)
     if (info && info.boxes) { c.save(); c.translate(X(0), Y(0)); c.scale(u, u); for (const f of fs) R.drawBoxes(c, f); c.restore(); }
     drawFX(c, V, s, sw, sh, X, Y);
@@ -938,13 +946,6 @@
     c.restore();
     post(c, hdF, sw, sh, s, fs, X, Y, u, m);
   };
-
-  function drawPotHD(c, x, y, rot, u) {
-    c.save(); c.translate(x, y); c.rotate(rot * 0.3);
-    const g = c.createRadialGradient(-1.5 * u, -1.5 * u, 0, 0, 0, 5 * u); g.addColorStop(0, '#f0b070'); g.addColorStop(0.6, '#c86a32'); g.addColorStop(1, '#5a2a10');
-    c.fillStyle = g; c.beginPath(); c.arc(0, 0, 5 * u, 0, TAU); c.fill(); c.fillStyle = '#5a2a10'; c.fillRect(-2.5 * u, -7 * u, 5 * u, 2.4 * u);
-    c.strokeStyle = 'rgba(240,224,160,0.8)'; c.lineWidth = 0.6 * u; c.beginPath(); c.arc(0, 0, 3.4 * u, 0.4, 2.2); c.stroke(); c.restore();
-  }
 
   /* ---------------- lens: anamorphic flares ---------------- */
   function flares(c, sw, sh, s) {
@@ -1069,10 +1070,21 @@
       txt(c, String(Math.max(0, m.time)), sw / 2, top + 14 * s, 15 * s, low ? 'rgba(255,90,70,' + pulse + ')' : '#ffffff', 'center', 700);
     }
     if (m.kind === 'bonus') {
-      const B = m.bonus;
+      const B = m.bonus, PT = K.Pottery;
       txt(c, 'BONUS', mx, top + 8 * s, 8 * s, '#ffd36a', 'left', 800, 2 * s);
       txt(c, (info && info.bonusLabel) || '', mx, top + 17 * s, 6.5 * s, 'rgba(255,255,255,0.85)', 'left', 500);
-      txt(c, B.broken + ' / ' + B.total, sw - mx, top + 12 * s, 12 * s, '#ffffff', 'right', 700);
+      B.shown = B.shown === undefined ? B.score : B.shown + Math.ceil((B.score - B.shown) * 0.22);
+      txt(c, String(B.shown), sw - mx, top + 11 * s, 12 * s, '#ffffff', 'right', 800, 0.6 * s);
+      if (PT) { // the tally: every jar of the stage, in the order they fly
+        const n = B.total, gap = 6.1 * s, x0 = sw - mx - (n - 1) * gap - 2.5 * s, y0 = top + 22 * s;
+        for (let i = 0; i < n; i++) { const r = B.res[i], st = r === 1 ? 'ok' : r ? 'miss' : i < B.spawned ? 'live' : 'wait'; PT.icon(c, B.kinds[i], x0 + i * gap, y0, 5.8 * s, st, 1); }
+      }
+      if (B.streak >= 2) { // a streak multiplies the score
+        B.stT = B.stK === B.streak ? (B.stT || 0) + 1 : 0; B.stK = B.streak; const pop = 1 + 0.35 * Math.max(0, 1 - B.stT / 8);
+        c.save(); c.translate(mx, top + 28 * s); c.scale(pop, pop); c.shadowColor = 'rgba(255,150,40,0.85)'; c.shadowBlur = 8 * s;
+        txt(c, ((info && info.streakLabel) || 'STREAK') + ' ×' + B.streak, 0, 0, 7.5 * s, '#ffc860', 'left', 800, 1 * s); c.restore();
+      }
+      if (PT && m.state === 'fight') PT.edges(c, m, sw, sh, s);
       c.restore(); return;
     }
     const fs = m.f, nm = i => (info && info.names && info.names[i]) || (fs[i] && fs[i].def.name) || '';

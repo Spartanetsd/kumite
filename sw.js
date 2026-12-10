@@ -1,10 +1,10 @@
 /* KUMITE '88 — sw.js : offline cache with versioning. Bump VERSION on every release. */
-const VERSION = '1.9.0';
+const VERSION = '2.0.0';
 const CACHE = 'kumite88-' + VERSION;
 const ASSETS = [
   './', './index.html', './style.css', './manifest.json',
   './lang.js', './storage.js', './sprites.js', './paint.js', './physics.js', './combat.js', './fighters.js', './ai.js', './match.js',
-  './renderer.js', './arenas.js', './stage.js', './art.js', './audio.js', './controls.js', './ui.js', './game.js',
+  './renderer.js', './arenas.js', './stage.js', './pottery.js', './art.js', './audio.js', './controls.js', './ui.js', './game.js',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png', './art-fighters.webp', './art-arenas.webp'
 ];
 self.addEventListener('install', e => {
