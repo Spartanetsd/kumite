@@ -1,11 +1,11 @@
 /* KUMITE '88 — game.js : boot, cabinet intro, scenes, game modes, progression */
 'use strict';
 (function (K) {
-  const VERSION = '1.7.0';
+  const VERSION = '1.9.0';
   const L = K.L, S = K.Store, R = K.Render, A = K.Audio, I = K.Input, UI = K.UI, F = K.Fighters, AR = K.Arenas, SP = K.Sprites, ST = K.Stage, ART = K.Art;
   const useArt = () => !!(ART && ART.ready && R.hd);
   // painting resolution: what the screen needs at the usual camera distance (the cinema lens sits closer)
-  const lookFor = arena => R.hd ? { hd: true, paint: G.paint, k: Math.max(3, Math.min(G.kMax || 4.5, Math.round((R.scale || 3.7) * (R.dpr || 1) * (ST.cineOn ? 1.18 : 1) * 2) / 2)), light: (AR.A[arena] || AR.A.dojo).hd } : null;
+  const lookFor = arena => R.hd ? { hd: true, paint: G.paint, soft: true, k: Math.max(3, Math.min(G.kMax || 4.5, Math.round((R.scale || 3.7) * (R.dpr || 1) * (ST.cineOn ? 1.18 : 1) * 2) / 2)), light: (AR.A[arena] || AR.A.dojo).hd } : null;
   const G = { scene: null, t: 0, paused: false, full: false, flash: 0, floats: [] };
   K.Game = G; K.VERSION = VERSION;
   const st = () => S.data.settings;
@@ -851,8 +851,9 @@
       if (e.ko && R.hd) ST.impactFrame(e.x, e.y);
     } else if (e.type === 'block') { ST.burst(cx + e.x, gy + e.y, 'block'); A.sfx('block'); }
     else if (e.type === 'parry') { ST.burst(cx + e.x, gy + e.y, 'parry'); A.sfx('parry'); }
-    else if (e.type === 'thud') { ST.burst(cx + e.fx, gy, 'dust', 12); ST.burst(cx + e.fx, gy, 'quake'); A.sfx('thud'); }
+    else if (e.type === 'thud') { ST.contact(cx + e.fx, 'thud', 0); A.sfx('thud'); }
     else if (e.type === 'swing' && e.snd) A.sfx(e.snd);
+    if (e.type === 'hit' && G.paint) ST.hitLight(e.x, e.y, e.heavy || e.ko);
   }
   function replayStep(sc) {
     const rp = sc.replay, rec = sc.rec; rp.t++;
@@ -910,6 +911,8 @@
   }
   function float(text, x, y, o) { G.floats.push(Object.assign({ text, x, y, t: 0 }, o || {})); }
   function fxb(x, y, kind, n, dir) { if (R.hd) ST.burst(x, y, kind, n, dir); else R.burst(x, y, kind, n); }
+  // the floor answers: in the KUMITE 1988 arenas by what it is made of (water, dust, grit, leaves), elsewhere a puff of dust
+  function floorFx(x, kind, dir, n) { if (R.hd) ST.contact(x, kind, dir); else R.burst(x, R.ground, 'dust', n); }
   function onEvent(sc, ev) {
     const m = sc.m, cx = R.cx, gy = R.ground;
     if (ev.type === 'hit') ev.blood = R.hd && st().blood !== false && !!m.rules.health && ev.heavy && (ev.ko || (ev.high && Math.random() < 0.6));
@@ -922,7 +925,8 @@
         if (ev.blood) fxb(cx + ev.x, gy + ev.y, 'blood', ev.ko ? 18 : 10, ev.att.face);
         if (ev.counter && R.hd && ev.heavy) ST.impactFrame(ev.x, ev.y);
         if (ev.counter) float('COUNTER!', cx + ev.x, gy + ev.y - 12, { c: '#ff6040' });
-        if (ev.move.id === 'sw') fxb(cx + ev.def.x, gy, 'dust', 10);
+        if (ev.move.id === 'sw') floorFx(cx + ev.def.x, 'slide', ev.att.face, 10);
+        if (R.hd && G.paint) ST.hitLight(ev.x, ev.y, ev.heavy || ev.counter || ev.ko);
         if (ev.combo >= 2 && m.rules.health) float(ev.combo + ' HIT', cx + ev.att.x, gy - 74, { c: '#ffd040', s: 1 });
         AR.cheer(ev.heavy ? 0.45 : 0.2); if (ev.heavy) A.sfx('ooh');
         if (ev.att.order === 0 && sc.cfg.mode !== 'versus') I.haptic();
@@ -930,20 +934,20 @@
         break;
       }
       case 'block': A.sfx('block'); fxb(cx + ev.x, gy + ev.y, 'block'); break;
-      case 'parry': A.sfx('parry'); fxb(cx + ev.x, gy + ev.y, 'parry'); float('PARRY', cx + ev.f.x, gy - 74, { c: '#a0e8ff' }); if (ev.f.order === 0 && sc.cfg.mode !== 'versus') { S.data.stats.parries++; if (S.data.stats.parries >= 10) S.award('wall'); } break;
+      case 'parry': A.sfx('parry'); fxb(cx + ev.x, gy + ev.y, 'parry'); if (R.hd && G.paint) ST.hitLight(ev.x, ev.y, false); float('PARRY', cx + ev.f.x, gy - 74, { c: '#a0e8ff' }); if (ev.f.order === 0 && sc.cfg.mode !== 'versus') { S.data.stats.parries++; if (S.data.stats.parries >= 10) S.award('wall'); } break;
       case 'guardbreak': float('GUARD BREAK', cx + ev.f.x, gy - 74, { c: '#ff8040' }); A.sfx('hitH'); break;
       case 'dodged': float('MISS', cx + ev.f.x, gy - 70, { c: '#c0c0ff', life: 30 }); break;
-      case 'dash': A.sfx('dodge'); fxb(cx + ev.f.x, gy, 'dust', 6); if (ev.f.order === 0) I.haptic(); break;
-      case 'dodge': A.sfx('dodge'); break;
+      case 'dash': A.sfx('dodge'); floorFx(cx + ev.f.x, 'dash', -ev.f.face * (ev.dir || 1), 6); if (ev.f.order === 0) I.haptic(); break;
+      case 'dodge': A.sfx('dodge'); if (R.hd) ST.contact(cx + ev.f.x, 'step', ev.f.face); break;
       case 'feint': A.sfx('feint'); break;
-      case 'step': if (Math.random() < 0.6) A.sfx('step'); break;
-      case 'jump': A.sfx('jump'); break;
-      case 'land': A.sfx('land'); fxb(cx + ev.f.x, gy, 'dust', 4); break;
-      case 'thud': if (ev.settle) { A.sfx('land'); fxb(cx + ev.f.x, gy, 'dust', 6); break; } A.sfx('thud'); fxb(cx + ev.f.x, gy, 'dust', 12); fxb(cx + ev.f.x, gy, 'quake'); break;
-      case 'roll': A.sfx('dodge'); fxb(cx + ev.f.x, gy, 'dust', 5); break;
+      case 'step': if (Math.random() < 0.6) A.sfx('step'); if (R.hd) ST.contact(cx + ev.f.x + ev.f.face * (Math.random() < 0.5 ? -3 : 3), 'step', 0); break;
+      case 'jump': A.sfx('jump'); if (R.hd) ST.contact(cx + ev.f.x, 'jump', 0); break;
+      case 'land': A.sfx('land'); floorFx(cx + ev.f.x, 'land', 0, 4); break;
+      case 'thud': if (ev.settle) { A.sfx('land'); floorFx(cx + ev.f.x, 'land', 0, 6); break; } A.sfx('thud'); floorFx(cx + ev.f.x, 'thud', 0, 12); if (!R.hd || !ST.cineFor(sc.cfg.arena)) fxb(cx + ev.f.x, gy, 'quake'); break;
+      case 'roll': A.sfx('dodge'); floorFx(cx + ev.f.x, 'roll', ev.f.face, 5); break;
       case 'call': if (sc.cfg.mokuso) break; A.speak(ev.word); if (ev.word === 'hajime' && (sc.cfg.arena === 'pit' || sc.cfg.arena === 'final' || sc.cfg.arena === 'temple') && m.frame < 400) A.sfx('gong'); if (ev.word === 'shobu' || ev.word === 'time') A.sfx('gong'); break;
       case 'point': AR.cheer(0.8); A.sfx('cheer'); if (sc.cfg.onPoint) sc.cfg.onPoint(ev); break;
-      case 'ko': A.sfx('ko'); AR.cheer(1); A.sfx('cheer'); if (R.hd) { ST.impactFrame(ev.x, ev.y); fxb(cx + ev.x, gy + ev.y, 'quake'); } else if (!R.classic) G.flash = 5; m.call('ko', ev.winner); break;
+      case 'ko': A.sfx('ko'); AR.cheer(1); A.sfx('cheer'); if (R.hd) { ST.impactFrame(ev.x, ev.y); if (!ST.cineFor(sc.cfg.arena)) fxb(cx + ev.x, gy + ev.y, 'quake'); else ST.hitLight(ev.x, ev.y, true); } else if (!R.classic) G.flash = 5; m.call('ko', ev.winner); break;
       case 'final': if (R.hd) ST.impactFrame(ev.x, ev.y); break;
       case 'adapt': if (ev.f.order === 1 && sc.cfg.mode !== 'versus') float(L.t('adapt', { n: ev.f.def.name.split(' ').slice(-1)[0].replace(/"/g, ''), m: L.t('m_' + ev.move).toLowerCase() }), R.cx, 46, { sys: true, size: 9, c: '#ffb0a0', rise: 0, life: 150 }); break;
       case 'potThrow': A.sfx('potThrow'); break;
@@ -1410,6 +1414,7 @@
     requestAnimationFrame(frame);
     if (!last) last = now;
     const dt = Math.min(250, now - last); last = now; acc += dt;
+    if (acc > 1000 / 60 - 1.6 && acc < 1000 / 60 + 1.6) acc = 1000 / 60; // a screen at ~60 Hz: exactly one step per frame, no 0-2-0-2 judder
     if (R.hd && (st().quality || 'auto') === 'auto' && G.scene && G.scene.drawHD && !document.hidden) {
       G.ema = G.ema === undefined ? dt : G.ema * 0.95 + dt * 0.05; G.slowT = G.ema > 23 ? (G.slowT || 0) + 1 : 0;
       // too slow for this screen: first give up pixels (3x → 2x Retina), then effects

@@ -142,58 +142,58 @@
      t torso lean (+fwd), h head tilt, na/fa near/far arm [upper, elbow bend],
      nl/fl near/far leg [thigh, knee bend, foot abs], g = feet on ground, f = mirrored (turned back). */
   const POSES = {
-    stance:  { hy: -26, t: 8, na: [22, 118], fa: [62, 74], nl: [-28, -8], fl: [22, -16], g: 1 },
-    stance2: { hy: -25, t: 10, na: [24, 116], fa: [60, 78], nl: [-29, -10], fl: [23, -19], g: 1 },
-    ready:   { hy: -29, t: 0, na: [10, 30], fa: [14, 22], nl: [-5, 0], fl: [6, 0], g: 1 },
-    bow:     { hy: -28, t: 42, h: 12, na: [26, 8], fa: [30, 4], nl: [-3, 0], fl: [4, 0], g: 1 },
-    walk1:   { hy: -26, t: 9, na: [22, 118], fa: [62, 74], nl: [-24, -10], fl: [30, -8], g: 1 },
-    walk2:   { hy: -25, t: 9, na: [22, 118], fa: [62, 74], nl: [-6, -40], fl: [24, -12], g: 1 },
-    walk3:   { hy: -26, t: 8, na: [22, 118], fa: [62, 74], nl: [-20, -6], fl: [12, -30], g: 1 },
-    walk4:   { hy: -26, t: 8, na: [22, 118], fa: [62, 74], nl: [-32, -6], fl: [18, -14], g: 1 },
-    crouch:  { hy: -16, t: 26, na: [28, 116], fa: [70, 66], nl: [62, -112], fl: [52, -96], g: 1 },
-    jab1:    { hx: 1, hy: -26, t: 12, na: [22, 118], fa: [78, 34], nl: [-28, -8], fl: [24, -14], g: 1 },
-    jab2:    { hx: 2, hy: -26, t: 15, na: [20, 120], fa: [90, 16], nl: [-30, -6], fl: [28, -10], g: 1 },
-    gyk1:    { hx: 1, hy: -25, t: 8, na: [-30, 115], fa: [74, 46], nl: [-28, -8], fl: [26, -16], g: 1 },
-    gyk2:    { hx: 8, hy: -24, t: 20, na: [90, 0], fa: [-18, 105], nl: [-40, 0], fl: [40, -14], g: 1 },
-    lp1:     { hy: -16, t: 26, na: [-10, 110], fa: [70, 66], nl: [62, -112], fl: [52, -96], g: 1 },
-    lp2:     { hx: 1, hy: -16, t: 30, na: [74, 0], fa: [20, 110], nl: [56, -108], fl: [60, -96], g: 1 },
-    fk1:     { hy: -27, t: 2, na: [24, 116], fa: [56, 80], nl: [86, -128], fl: [6, -10], g: 1 },
-    fk2:     { hx: -1, hy: -27, t: -8, na: [28, 110], fa: [48, 86], nl: [88, -6, 170], fl: [4, -6], g: 1 },
-    rh1:     { hy: -27, t: -4, na: [26, 112], fa: [62, 72], nl: [104, -134], fl: [-2, -10], g: 1 },
-    rh2:     { hx: 4, hy: -27, t: -24, h: -6, na: [10, 110], fa: [70, 60], nl: [126, -4, 122], fl: [-4, -6], g: 1 },
-    bk1:     { f: 1, hy: -26, t: 18, na: [40, 90], fa: [60, 80], nl: [-10, -14], fl: [16, -10], g: 1 },
-    bk2:     { f: 1, hy: -27, t: 34, na: [50, 80], fa: [70, 60], nl: [60, -124], fl: [10, -12], g: 1 },
-    bk3:     { f: 1, hx: -3, hy: -27, t: 54, h: -14, na: [70, 40], fa: [96, 30], nl: [-96, 0, 2], fl: [14, -14], g: 1 },
-    sw1:     { hy: -13, t: 32, na: [40, 90], fa: [60, 40], nl: [56, -118], fl: [72, -142], g: 1 },
-    sw2:     { hx: 0, hy: -11, t: 40, na: [70, 80], fa: [20, 10], nl: [99, -2, 100], fl: [74, -148], g: 1 },
+    stance:  { hy: -27.95, t: 8, na: [22, 118], fa: [62, 74], nl: [-28, -8], fl: [22, -16], g: 1 },
+    stance2: { hy: -27.9, t: 10, na: [24, 116], fa: [60, 78], nl: [-23, -15], fl: [29, -30], g: 1 },
+    ready:   { hy: -29.3, t: 0, na: [10, 30], fa: [14, 22], nl: [-5, 0], fl: [6, 0], g: 1 },
+    bow:     { gz: 0, hy: -29.4, t: 42, h: 12, na: [26, 8], fa: [30, 4], nl: [-3, 0], fl: [4, 0], g: 1 },
+    walk1:   { hy: -26.5, t: 9, na: [22, 118], fa: [62, 74], nl: [-24, -10], fl: [30, -8], g: 1 },
+    walk2:   { hy: -27.9, t: 9, na: [22, 118], fa: [62, 74], nl: [-6, -40], fl: [24, -12], g: 1 },
+    walk3:   { hy: -28.4, t: 8, na: [22, 118], fa: [62, 74], nl: [-20, -6], fl: [12, -30], g: 1 },
+    walk4:   { hy: -28.7, t: 8, na: [22, 118], fa: [62, 74], nl: [-32, -6], fl: [18, -14], g: 1 },
+    crouch:  { hy: -20.1, t: 26, na: [28, 116], fa: [70, 66], nl: [0, -83], fl: [65, -90], g: 1 },
+    jab1:    { hx: 1, hy: -27.63, t: 12, na: [22, 118], fa: [78, 34], nl: [-26, -11], fl: [30, -36], g: 1 },
+    jab2:    { hx: 2, hy: -26.73, t: 15, na: [20, 120], fa: [90, 16], nl: [-29, -11], fl: [35, -48], g: 1 },
+    gyk1:    { hx: 1, hy: -27.42, t: 8, na: [-30, 115], fa: [74, 46], nl: [-26, -11], fl: [32, -39], g: 1 },
+    gyk2:    { hx: 8, hy: -24.7, t: 20, na: [90, 0], fa: [-18, 105], nl: [-40, 0], fl: [40, -14], g: 1 },
+    lp1:     { hy: -20.1, t: 26, na: [-10, 110], fa: [70, 66], nl: [0, -83], fl: [65, -90], g: 1 },
+    lp2:     { hx: 1, hy: -19.7, t: 30, na: [74, 0], fa: [20, 110], nl: [-4, -81], fl: [64, -94], g: 1 },
+    fk1:     { hy: -28.6, t: 2, na: [24, 116], fa: [56, 80], nl: [86, -128, 58], fl: [6, -10], g: 1 },
+    fk2:     { hx: -1, hy: -28.7, t: -8, na: [28, 110], fa: [48, 86], nl: [88, -6, 170], fl: [4, -6], g: 1 },
+    rh1:     { hy: -28.4, t: -4, na: [26, 112], fa: [62, 72], nl: [104, -134], fl: [-2, -10], g: 1 },
+    rh2:     { hx: 5, hy: -28.4, t: -24, h: -6, na: [10, 110], fa: [70, 60], nl: [126, -4, 138], fl: [-4, -6], g: 1 },
+    bk1:     { gz: 0, f: 1, hy: -28.8, t: 18, na: [40, 90], fa: [60, 80], nl: [-10, -14], fl: [16, -10], g: 1 },
+    bk2:     { gz: 0, f: 1, hy: -29.2, t: 34, na: [50, 80], fa: [70, 60], nl: [60, -124], fl: [10, -12], g: 1 },
+    bk3:     { gz: 0, f: 1, hx: -3, hy: -29, t: 54, h: -14, na: [70, 40], fa: [96, 30], nl: [-96, 0, 2], fl: [14, -14], g: 1 },
+    sw1:     { hy: -15.8, t: 32, na: [40, 90], fa: [60, 40], nl: [56, -118], fl: [72, -128], g: 1 },
+    sw2:     { hx: 0, hy: -9.1, t: 40, na: [70, 80], fa: [20, 10], nl: [99, -2, 100], fl: [74, -136], g: 1 },
     jmp1:    { hy: -32, t: 4, na: [40, 110], fa: [80, 70], nl: [60, -120], fl: [40, -96] },
     jmp2:    { hy: -32, t: 10, na: [40, 110], fa: [80, 70], nl: [82, -140], fl: [66, -128] },
     jmp3:    { hy: -32, t: 4, na: [30, 110], fa: [70, 70], nl: [20, -40], fl: [36, -44] },
     jk1:     { hy: -32, t: -6, na: [30, 110], fa: [70, 70], nl: [86, -130], fl: [60, -130] },
     jk2:     { hy: -32, t: -16, na: [20, 120], fa: [62, 70], nl: [104, -2, 104], fl: [56, -138] },
     ap2:     { hy: -32, t: 18, na: [94, 0], fa: [30, 110], nl: [60, -110], fl: [40, -96] },
-    block:   { hy: -26, t: 4, na: [36, 104], fa: [86, 80], nl: [-28, -10], fl: [22, -18], g: 1 },
-    lblock:  { hy: -16, t: 22, na: [30, 112], fa: [44, -6], nl: [62, -112], fl: [52, -96], g: 1 },
-    dodge:   { hx: -5, hy: -24, t: -30, h: -8, na: [40, 100], fa: [80, 80], nl: [-22, -30], fl: [34, -6], g: 1 },
-    hith:    { hx: -2, hy: -26, t: -18, h: -22, na: [-20, 50], fa: [30, 40], nl: [-30, -10], fl: [18, -20], g: 1 },
-    hitm:    { hx: -3, hy: -24, t: 38, h: 16, na: [16, 70], fa: [20, 60], nl: [-24, -18], fl: [26, -30], g: 1 },
-    stagger: { hx: -3, hy: -27, t: -12, h: -8, na: [110, -30], fa: [-60, 30], nl: [-26, -6], fl: [20, -12], g: 1 },
-    fall:    { hy: -22, t: -58, h: -10, na: [-120, 20], fa: [-150, 30], nl: [62, -24], fl: [42, -36] },
-    down:    { hy: -5, t: -90, h: -4, na: [-170, 10], fa: [-140, 20], nl: [84, -6, 160], fl: [96, -30, 170] },
-    kneel:   { hy: -14, t: 20, na: [60, 60], fa: [80, 50], nl: [0, -92], fl: [84, -90], g: 1 },
-    lose:    { hy: -14, t: 36, h: 28, na: [20, 10], fa: [70, 30], nl: [0, -92], fl: [84, -90], g: 1 },
-    win:     { hy: -28, t: -3, h: -6, na: [168, -18], fa: [26, 104], nl: [-12, -4], fl: [14, -6], g: 1 },
-    win2:    { hy: -28, t: -2, h: -8, na: [172, -10], fa: [26, 104], nl: [-12, -4], fl: [14, -6], g: 1 },
-    feint:   { hx: 2, hy: -26, t: 14, na: [22, 118], fa: [76, 40], nl: [-26, -10], fl: [26, -14], g: 1 },
+    block:   { hy: -28, t: 4, na: [36, 104], fa: [86, 80], nl: [-24, -11], fl: [28, -27], g: 1 },
+    lblock:  { hy: -20.1, t: 22, na: [30, 112], fa: [44, 6], nl: [0, -83], fl: [65, -90], g: 1 },
+    dodge:   { hx: -5, hy: -25.4, t: -30, h: -8, na: [40, 100], fa: [80, 80], nl: [11, -65], fl: [44, -35], g: 1 },
+    hith:    { gz: 0, hx: -2, hy: -28.36, t: -18, h: -22, na: [-20, 50], fa: [30, 40], nl: [-13, -26], fl: [24, -11], g: 1 },
+    hitm:    { gz: 0, hx: -3, hy: -27.6, t: 38, h: 16, na: [16, 70], fa: [20, 60], nl: [-3, -42], fl: [29, -18], g: 1 },
+    stagger: { gz: 0, hx: -3, hy: -28.07, t: -12, h: -8, na: [104, 10], fa: [-60, 30], nl: [-6, -37], fl: [26, -11], g: 1 },
+    fall:    { gz: 0, hy: -22, t: -58, h: -10, na: [-120, 20], fa: [-150, 30], nl: [62, -24], fl: [42, -36] },
+    down:    { gz: 0, hy: -5, t: -90, h: -4, na: [-170, 10], fa: [-140, 20], nl: [84, -6, 160], fl: [96, -30, 170] },
+    kneel:   { gz: 0, hy: -16.8, t: 20, na: [60, 60], fa: [80, 50], nl: [0, -92], fl: [84, -90], g: 1 },
+    lose:    { gz: 0, hy: -16.8, t: 36, h: 28, na: [20, 10], fa: [70, 30], nl: [0, -92], fl: [84, -90], g: 1 },
+    win:     { gz: 0, hy: -28.9, t: -3, h: -6, na: [160, 8], fa: [26, 104], nl: [-12, -4], fl: [14, -6], g: 1 },
+    win2:    { gz: 0, hy: -28.9, t: -2, h: -8, na: [164, 6], fa: [26, 104], nl: [-12, -4], fl: [14, -6], g: 1 },
+    feint:   { hx: 2, hy: -27.33, t: 14, na: [22, 118], fa: [76, 40], nl: [-28, -11], fl: [31, -42], g: 1 },
     // 1.5: movement & reaction poses
-    dash:    { hx: 3, hy: -22, t: 24, h: -6, na: [34, 104], fa: [76, 58], nl: [-46, -20, 62], fl: [42, -50], g: 1 },
-    hitl:    { hx: -2, hy: -23, t: 26, h: 12, na: [36, 64], fa: [56, 52], nl: [-30, -16], fl: [46, -78], g: 1 },
-    hith2:   { hx: -4, hy: -26, t: -32, h: -30, na: [-46, 38], fa: [6, 28], nl: [-34, -8], fl: [28, -28], g: 1 },
-    hitm2:   { hx: -4, hy: -22, t: 54, h: 24, na: [8, 46], fa: [12, 38], nl: [-30, -28], fl: [30, -46], g: 1 },
-    fall2:   { hy: -14, t: -82, h: -6, na: [-140, 30], fa: [-162, 18], nl: [74, -18], fl: [56, -40] },
-    roll:    { hy: -13, t: 66, h: 34, na: [70, 110], fa: [92, 100], nl: [118, -150], fl: [104, -140] },
-    tired:   { hx: 1, hy: -25, t: 20, h: 12, na: [12, 92], fa: [38, 74], nl: [-26, -14], fl: [22, -22], g: 1 },
-    tired2:  { hx: 1, hy: -24, t: 25, h: 17, na: [9, 88], fa: [33, 70], nl: [-27, -18], fl: [23, -26], g: 1 }
+    dash:    { hx: 3, hy: -25.7, t: 24, h: -6, na: [34, 104], fa: [76, 58], nl: [-46, -20, 62], fl: [42, -50], g: 1 },
+    hitl:    { gz: 0, hx: -2, hy: -23.2, t: 26, h: 12, na: [36, 64], fa: [56, 52], nl: [4, -70], fl: [55, -66], g: 1 },
+    hith2:   { gz: 0, hx: -4, hy: -27.41, t: -32, h: -30, na: [-28, 40], fa: [6, 28], nl: [1, -47], fl: [28, -11], g: 1 },
+    hitm2:   { gz: 0, hx: -4, hy: -27, t: 54, h: 24, na: [8, 46], fa: [12, 38], nl: [12, -77], fl: [30, -15], g: 1 },
+    fall2:   { gz: 0, hy: -14, t: -82, h: -6, na: [-140, 30], fa: [-162, 18], nl: [74, -18], fl: [56, -40] },
+    roll:    { gz: 0, hy: -13, t: 66, h: 34, na: [70, 110], fa: [92, 100], nl: [84, -148], fl: [76, -140] },
+    tired:   { gz: 0, hx: 1, hy: -28.03, t: 20, h: 12, na: [12, 92], fa: [38, 74], nl: [-26, -11], fl: [27, -31], g: 1 },
+    tired2:  { gz: 0, hx: 1, hy: -27.92, t: 25, h: 17, na: [9, 88], fa: [33, 70], nl: [-26, -11], fl: [28, -32], g: 1 }
   };
 
   /* two-bone leg IK: hip -> ankle target (pose space: 0 deg = down, +90 = forward). Knee always points forward.
@@ -212,9 +212,17 @@
   }
 
   function lerp(a, b, t) { return a + (b - a) * t; }
+  const FEET = new WeakMap();
+  function feetOf(p) { // where a grounded pose stands (reference build): which feet are planted and where
+    let f = FEET.get(p); if (f) return f;
+    const s = skeleton(p, BUILDS.normal), on = k => Math.max(s[k].an[1] + 1.4, s[k].toe[1] + 0.6) > -0.9, m = p.f ? -1 : 1, L = BUILDS.normal.th + BUILDS.normal.sh;
+    f = { nl: { x: s.nl.an[0] * m / L, on: on('nl') }, fl: { x: s.fl.an[0] * m / L, on: on('fl') } };
+    FEET.set(p, f); return f;
+  }
   function blend(pa, pb, t) {
     if (t <= 0) return pa; if (t >= 1) return pb;
     const o = { f: t < 0.5 ? pa.f : pb.f, g: pa.g && pb.g };
+    if (pa.gz !== undefined || pb.gz !== undefined) o.gz = lerp(pa.gz === undefined ? 1 : pa.gz, pb.gz === undefined ? 1 : pb.gz, t);
     for (const k of ['hx', 'hy', 't', 'h']) o[k] = lerp(pa[k] || 0, pb[k] || 0, t);
     for (const k of ['na', 'fa', 'nl', 'fl']) {
       const a = pa[k], b = pb[k];
@@ -222,35 +230,85 @@
       if (a[2] !== undefined || b[2] !== undefined) o[k][2] = lerp(a[2] === undefined ? 90 : a[2], b[2] === undefined ? 90 : b[2], t);
     }
     if (pa.f !== pb.f) o.f = t < 0.5 ? pa.f : pb.f;
+    if (o.g && !!pa.f === !!pb.f && !pa.lift && !pb.lift) {
+      const A = feetOf(pa), B = feetOf(pb), w = Math.sin(Math.PI * t);
+      for (const k of ['nl', 'fl']) {
+        const o2 = k === 'nl' ? 'fl' : 'nl';
+        if (A[k].on !== B[k].on) { (o.free || (o.free = {}))[k] = A[k].on ? t : 1 - t; continue; } // leaving the floor / coming down: the leg moves freely
+        if (!A[k].on) continue;
+        (o.fx || (o.fx = {}))[k] = lerp(A[k].x, B[k].x, t); // a planted foot travels straight along the floor, never in an arc through it
+        const dx = Math.abs(B[k].x - A[k].x) * 28; if (dx < 1.8) continue;
+        if (A[o2].on && B[o2].on) (o.lift || (o.lift = {}))[k] = Math.min(3.8, dx * 0.36) * w; // a step: off the floor on its way
+        else (o.piv || (o.piv = {}))[k] = Math.min(1, dx / 6) * w; // the other leg kicks: this foot turns on its ball
+      }
+    }
     return o;
   }
 
   /* ---------- skeleton ---------- */
+  /* anatomy: a grounded foot really stands on the floor — the lead foot flat, the rear foot on the ball, a heel comes up when
+     the ankle runs out of bend, a kneeling foot tucks its toes; a foot in the air hangs relaxed; the eyes stay on the
+     opponent unless the pose says otherwise (gz: 0 — hits, falls, bows). Explicit foot angles (kicks) are kept as written. */
+  const FOOT_BALL = 58, DORSI = 38, RELAX = 22;
+  function legFK(hip, a1, bend, b) {
+    const a2 = a1 + bend, kn = [hip[0] + sin(a1) * b.th, hip[1] + cos(a1) * b.th];
+    return { a1, bend, a2, kn, an: [kn[0] + sin(a2) * b.sh, kn[1] + cos(a2) * b.sh] };
+  }
   function skeleton(p, b) {
     const s = {};
-    const hip = [p.hx || 0, p.hy || -26];
+    const hip = [p.hx || 0, (p.hy || -26) * (p.g ? (b.th + b.sh) / 28 : 1)];
     const t = p.t || 0;
-    const sh = [hip[0] + sin(t) * b.to, hip[1] - cos(t) * b.to];
     const legs = {};
-    for (const k of ['nl', 'fl']) {
-      const L = p[k], a1 = L[0], a2 = L[0] + L[1];
-      const kn = [hip[0] + sin(a1) * b.th, hip[1] + cos(a1) * b.th];
-      const an = [kn[0] + sin(a2) * b.sh, kn[1] + cos(a2) * b.sh];
-      const fa = L[2] === undefined ? 90 : L[2];
-      const toe = [an[0] + sin(fa) * b.ft, an[1] + cos(fa) * b.ft];
-      legs[k] = { kn, an, toe, fa };
-    }
+    for (const k of ['nl', 'fl']) { const L = p[k], q = legFK(hip, L[0], L[1], b); q.ex = L[2] !== undefined; q.fa = q.ex ? L[2] : p.g ? 90 : q.a2 + 90 - RELAX; legs[k] = q; }
+    const toeOf = (an, fa) => [an[0] + sin(fa) * b.ft, an[1] + cos(fa) * b.ft];
+    const lowOf = q => q.kneel ? Math.max(q.kn[1] + 1.5, toeOf(q.an, q.fa)[1] + 0.6) : Math.max(q.an[1] + 1.4, toeOf(q.an, q.fa)[1] + 0.6);
     let dy = 0;
-    if (p.g) { // plant the lower foot on the ground
-      let low = -1e9;
-      for (const k of ['nl', 'fl']) low = Math.max(low, legs[k].an[1] + 1.4, legs[k].toe[1] + 0.6);
-      dy = -low;
+    if (p.g) {
+      const g0 = 0; // the floor
+      // a knee on the floor: the shin rises behind it to the tucked toes, and the body settles until the knee really rests on the floor
+      for (const k of ['nl', 'fl']) {
+        const q = legs[k]; if (q.ex || g0 - q.kn[1] > 3.5 || q.an[0] > q.kn[0]) continue;
+        q.kneel = 1; const a2 = -108; q.bend = a2 - q.a1; q.a2 = a2; q.an = [q.kn[0] + sin(a2) * b.sh, q.kn[1] + cos(a2) * b.sh]; q.fa = a2 + 95; // shin up off the floor, the foot upright on its toes
+        const drop = g0 - (q.kn[1] + 1.5);
+        if (drop > 0.05) { hip[1] += drop; for (const kk of ['nl', 'fl']) { const r = legs[kk]; r.kn[1] += drop; r.an[1] += drop; } }
+      }
+      for (const k of ['nl', 'fl']) {
+        const q = legs[k]; if (q.kneel) continue;
+        const fr = p.free && p.free[k];
+        if (fr) { // a leg leaving the floor (or coming back to it): free, the foot easing from the floor's angle to a relaxed one; never through the floor
+          const rel = q.a2 + 90 - RELAX, flat = q.an[0] < hip[0] - 5.5 ? FOOT_BALL : 90; if (!q.ex) q.fa = flat + (rel - flat) * Math.min(1, fr * 2.5);
+          if (lowOf(q) > g0) { const r = legIK(hip[0], hip[1], q.an[0], q.an[1] - (lowOf(q) - g0), b.th, b.sh); Object.assign(q, legFK(hip, r[0], r[1], b)); }
+          continue;
+        }
+        const hA = g0 - q.an[1];
+        if (hA > 6.5 || (hA > 3 && q.a1 > 70)) { if (!q.ex) q.fa = q.a2 + 90 - RELAX; continue; } // chambered / raised: relaxed
+        const rear = q.an[0] < hip[0] - 5.5, lift = (p.lift && p.lift[k]) || 0, piv = (p.piv && p.piv[k]) || 0;
+        let fa = q.ex ? q.fa : rear ? FOOT_BALL : 90, sol = null;
+        if (piv > 0.03 && !q.ex) fa = Math.min(fa, 90 - 40 * piv); // turning on the ball of the foot
+        if (lift > 0.3 && !q.ex) fa = fa + (76 - fa) * Math.min(1, lift / 2); // mid-step: the foot hangs a little
+        const reach = f => { // a foot can't stand further from the hip than the leg is long: past that it comes in along the floor, the knee keeps a little bend
+          const ay = g0 - (f < 89 ? 0.6 + cos(f) * b.ft : 1.4) - lift, mr = (b.th + b.sh) * 0.995, vy = ay - hip[1]; let ax = p.fx && p.fx[k] !== undefined ? p.fx[k] * (b.th + b.sh) : q.an[0];
+          if ((ax - hip[0]) * (ax - hip[0]) + vy * vy > mr * mr) ax = hip[0] + Math.sign(ax - hip[0] || -1) * Math.sqrt(Math.max(0, mr * mr - vy * vy));
+          const r = legIK(hip[0], hip[1], ax, ay, b.th, b.sh); return legFK(hip, r[0], r[1], b);
+        };
+        sol = reach(fa);
+        const pf = sol.a2 + 90 - fa; // ankle: + pointed, - flexed toward the shin
+        if (pf < -DORSI && !q.ex) { fa = Math.min(90, sol.a2 + 90 + DORSI); sol = reach(fa); } // the heel lifts
+        const gap = g0 - (fa < 89 ? 0.6 + cos(fa) * b.ft : 1.4) - lift - sol.an[1]; // still short of the floor: onto the toes
+        if (gap > 0.3 && !q.ex && lift < 0.3) { const c = Math.max(-1, Math.min(1, (g0 - 0.6 - sol.an[1]) / b.ft)); fa = Math.max(10, Math.min(fa, Math.acos(c) / R)); }
+        Object.assign(q, sol); q.fa = fa;
+      }
+      dy = -Math.max(lowOf(legs.nl), lowOf(legs.fl));
+      if (dy < -0.05 && (p.lift || p.piv)) dy = Math.min(0, dy); // a stepping foot never pushes the body up
     }
+    const sh = [hip[0] + sin(t) * b.to, hip[1] - cos(t) * b.to];
     const mv = q => [q[0], q[1] + dy];
     s.hip = mv(hip); s.sh = mv(sh); s.t = t;
-    const ha = t + (p.h || 0) * 0.6;
+    const ha0 = t + (p.h || 0) * 0.6, gz = p.gz === undefined ? 1 : p.gz;
+    const ha = ha0 + (Math.max(-9, Math.min(13, ha0)) - ha0) * 0.75 * gz; // eyes on the opponent
+    s.ha = ha;
     s.head = mv([sh[0] + sin(ha) * (b.nk + b.hr) + 0.6, sh[1] - cos(ha) * (b.nk + b.hr)]);
-    for (const k of ['nl', 'fl']) s[k] = { kn: mv(legs[k].kn), an: mv(legs[k].an), toe: mv(legs[k].toe), fa: legs[k].fa };
+    for (const k of ['nl', 'fl']) { const q = legs[k]; s[k] = { kn: mv(q.kn), an: mv(q.an), toe: mv(toeOf(q.an, q.fa)), fa: q.fa, a1: q.a1, kb: q.bend }; }
     for (const k of ['na', 'fa']) {
       const A = p[k], u = A[0], f = A[0] + A[1];
       const so = mv([sh[0] + (k === 'fa' ? 0.5 : -0.5), sh[1] + 1.5]);

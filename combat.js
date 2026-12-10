@@ -32,7 +32,7 @@
     constructor(def, order, rules, classic, lookOpts) {
       this.def = def; this.order = order; this.rules = rules;
       // painted fighters (KUMITE 1988 look) or the pixel rig (PIXEL 1988, CLASSIC 1984)
-      this.set = (lookOpts && lookOpts.hd && lookOpts.paint && !classic && window.K88.Paint) ? new window.K88.Paint.PaintSet(def.look, { k: lookOpts.k, light: lookOpts.light }) : new S.SpriteSet(def.look, classic, lookOpts);
+      this.set = (lookOpts && lookOpts.hd && lookOpts.paint && !classic && window.K88.Paint) ? new window.K88.Paint.PaintSet(def.look, { k: lookOpts.k, light: lookOpts.light, soft: lookOpts.soft !== false }) : new S.SpriteSet(def.look, classic, lookOpts);
       this.b = this.set.b;
       this.hw = def.look.build === 'heavy' ? 14.5 : def.look.build === 'light' ? 12 : 13;
       this.hpMax = Math.round(100 * (def.vit || 1)); this.stMax = Math.round(100 * (def.sta || 1));
@@ -116,19 +116,24 @@
     /* ---------- pose for sim + render key ---------- */
     gingaKey() { const n = Math.floor(((this.gp % 1) + 1) % 1 * GINGA_N) % GINGA_N; return '~gx' + n; }
     walkKey() { const p = ((this.gait % 1) + 1) % 1; return '~w' + ((this.walkDir || 1) < 0 ? 'b' : 'f') + (Math.round(p * GAIT_N) % GAIT_N); }
+    // painted fighters: the two cached frames either side of the exact moment, and how far between them
+    loopPair(kind) {
+      if (kind === 'w') { const p = ((this.gait % 1) + 1) % 1, x = p * GAIT_N, n = Math.floor(x), d = (this.walkDir || 1) < 0 ? 'b' : 'f'; return ['~w' + d + (n % GAIT_N), '~w' + d + ((n + 1) % GAIT_N), x - n, n / GAIT_N]; }
+      const x = ((this.gp % 1) + 1) % 1 * GINGA_N, n = Math.floor(x); return ['~gx' + (n % GINGA_N), '~gx' + ((n + 1) % GINGA_N), x - n, 0];
+    }
     pose(classic) {
-      let a = 'stance', b = 'stance', k = 0, steps = 4;
-      const st = this.state, t = this.t;
+      let a = 'stance', b = 'stance', k = 0, steps = 4, loop = null;
+      const st = this.state, t = this.t, xf = !classic && this.set && this.set.paint;
       const tw = (from, to, dur) => { a = from; b = to; k = Math.min(1, t / dur); };
       switch (st) {
         case 'idle': {
-          if (this.def.ginga && !this.tired()) { a = b = this.gingaKey(); }
+          if (this.def.ginga && !this.tired()) { a = b = this.gingaKey(); if (xf && !this.from) loop = this.loopPair('g'); }
           else if (this.tired()) { const c = (t % 36) / 18; a = 'tired'; b = 'tired2'; k = c < 1 ? c : 2 - c; }
           else { const c = (t % 80) / 40; a = 'stance'; b = 'stance2'; k = c < 1 ? c : 2 - c; }
           if (this.from) { const base = k < 0.5 ? a : b; a = this.from; b = base; k = Math.min(1, t / 6); k = smooth(k); if (t >= 6) this.from = null; }
           break;
         }
-        case 'walk': { const wk = this.walkKey(); a = b = wk; if (this.from && t < 5) { a = this.from; k = t / 5; } else this.from = null; break; }
+        case 'walk': { const wk = this.walkKey(); a = b = wk; if (this.from && t < 5) { a = this.from; k = t / 5; } else { this.from = null; if (xf) loop = this.loopPair('w'); } break; }
         case 'dash':
           if (this.dashDir < 0) { if (t < 3) tw(this.from || 'stance', 'dodge', 3); else if (t < 9) { a = b = 'dodge'; } else { a = 'dodge'; b = 'stance'; k = Math.min(1, (t - 9) / 5); } }
           else { if (t < 3) tw(this.from || 'stance', 'dash', 3); else if (t < 8) { a = b = 'dash'; } else { a = 'dash'; b = 'stance'; k = smooth(Math.min(1, (t - 8) / 5)); } }
@@ -188,12 +193,32 @@
       if (a === b) k = 0;
       if (a !== b && (a.charCodeAt(0) === 126 || b.charCodeAt(0) === 126)) steps = 2; // footwork frames blend in two steps (keeps the sprite cache small)
       const pa = this.pz(a), pb = this.pz(b);
-      const sim = k <= 0 ? pa : k >= 1 ? pb : S.blend(pa, pb, k);
-      let rk, rp;
+      let sim = k <= 0 ? pa : k >= 1 ? pb : S.blend(pa, pb, k);
+      let rk, rp, rk2 = null, rp2 = null, rt = 0, sh2 = 0;
+      this.gaitQ = null;
       if (classic) { const n = k < 0.5 ? a : b; rk = n; rp = n === a ? pa : pb; }
+      else if (loop) { // walk / ginga cycle: cross-fade the neighbouring frames of the cycle
+        rk = loop[0]; rp = this.pz(rk); rk2 = loop[1]; rp2 = this.pz(rk2); rt = loop[2]; this.gaitQ = loop[3];
+        if (rt < 0.04) { rk2 = null; rt = 0; } else { sim = S.blend(rp, rp2, rt); if (loop[0][1] === 'w') sh2 = this.gaitG.S / GAIT_N; }
+      } else if (xf) { // in-between frames are cached in quarters; the exact moment is a cross-fade of the two nearest
+        const qs = k * steps, i0 = Math.min(steps, Math.floor(qs + 1e-6)), fr = qs - i0, key = q => q <= 0 ? a : q >= 1 ? b : a + '>' + b + '@' + q;
+        const q0 = i0 / steps; rk = key(q0); rp = q0 <= 0 ? pa : q0 >= 1 ? pb : S.blend(pa, pb, q0);
+        if (fr > 0.04 && i0 < steps) { const q1 = (i0 + 1) / steps; rk2 = key(q1); rp2 = q1 >= 1 ? pb : S.blend(pa, pb, q1); rt = fr; }
+      }
+      // a big jump between the two frames (a limb flying) would ghost: the cross-fade then only bridges the middle of the step
+      if (rk2) { const d = this.poseGap(rk, rp, rk2, rp2), wdw = d > 6.5 ? 0.02 : Math.max(0.2, Math.min(1, 2.6 / Math.max(0.1, d))); rt = Math.max(0, Math.min(1, (rt - 0.5) / wdw + 0.5)); if (rt <= 0.01) { rk2 = null; rt = 0; } else if (rt >= 0.99) { rk = rk2; rp = rp2; rk2 = null; rt = 0; if (sh2) { this.gaitQ = (this.gaitQ || 0) + 1 / GAIT_N; sh2 = 0; } } }
       else { const q = Math.round(k * steps) / steps; rk = q <= 0 ? a : q >= 1 ? b : a + '>' + b + '@' + q; rp = q <= 0 ? pa : q >= 1 ? pb : S.blend(pa, pb, q); }
       this.curPoseName = k < 0.5 ? a : b;
-      return { sim, rk, rp };
+      return { sim, rk, rp, rk2, rp2, rt, sh2 };
+    }
+    // how far apart two cached frames are: the largest move of a hand, a foot or the head (cached per pair)
+    poseGap(ka, pa, kb, pb) {
+      const key = ka + '|' + kb; let d = this.gap && this.gap.get(key);
+      if (d !== undefined) return d;
+      if (!this.gap || this.gap.size > 600) this.gap = new Map();
+      const a = S.skeleton(pa, this.b), b = S.skeleton(pb, this.b), D = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+      d = Math.max(D(a.head, b.head), D(a.na.fi, b.na.fi), D(a.fa.fi, b.fa.fi), D(a.nl.toe, b.nl.toe), D(a.fl.toe, b.fl.toe));
+      this.gap.set(key, d); return d;
     }
     /* render-only secondary motion: squash & stretch, hit shake, idle bounce, roll tumble */
     fx() {
@@ -207,7 +232,7 @@
       }
       if (st === 'roll') { rot = -this.face * Math.min(1, this.t / (ROLL_T - 3)) * Math.PI * 2; py = -10; }
       // the gait is drawn from a handful of frames; slide the drawing by the leftover so the planted foot stays nailed to the floor
-      if (st === 'walk' && !this.from) { const ph = ((this.gait % 1) + 1) % 1, pq = Math.round(ph * GAIT_N) / GAIT_N; ox += this.face * this.gaitG.S * (pq - ph); }
+      if (st === 'walk' && !this.from) { const ph = ((this.gait % 1) + 1) % 1, pq = this.gaitQ != null ? this.gaitQ : Math.round(ph * GAIT_N) / GAIT_N; ox += this.face * this.gaitG.S * (pq - ph); }
       return { ox, oy, sx, sy, rot, py };
     }
     skel(pose) {

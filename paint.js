@@ -341,7 +341,7 @@
         }
       }
       // neck: the long muscle from behind the ear to the collarbone, a shadow under the jaw
-      const ha = s.t + (pose.h || 0) * 0.6, r = b.hr * 0.88;
+      const ha = (s.ha !== undefined ? s.ha : s.t + (pose.h || 0) * 0.6), r = b.hr * 0.88;
       const nb = add(sh, [-sin(s.t) * 0.3 * F, 0.6]), ntop = add(sh, [sin(ha) * (b.nk + 0.8) * F, -cos(ha) * (b.nk + 0.8)]);
       const nS = this.seg(c, nb, ntop, [[-0.1, r * 0.66, r * 0.64], [0.5, r * 0.56, r * 0.58], [1.1, r * 0.54, r * 0.54]], this.skin, r * 0.66, 0);
       if (!FLAT) { line(c, [add(ntop, [nS.nx, nS.ny], r * 0.25), lerp(nb, ntop, 0.5), add(nb, [nS.nx * F, nS.ny * F], r * 0.4)], this.skin.soft, 0.22); }
@@ -365,7 +365,8 @@
       c.save(); c.globalAlpha = 0.2; c.globalCompositeOperation = 'overlay'; c.fillStyle = pattern(c, 'cloth', this.k); c.fill(); c.restore();
       line(c, [add(add(c0, nF, wf), ax, hw * 0.35), add(add(c0, nF, -wb), ax, hw * 0.35)], bl.soft, 0.14); // stitching
       line(c, [add(add(c0, nF, wf), ax, -hw * 0.35), add(add(c0, nF, -wb), ax, -hw * 0.35)], bl.soft, 0.14);
-      if (o === 'gi' || o === 'pants' || o === 'tank') {
+      if ((o === 'gi' || o === 'pants' || o === 'tank') && this.soft) { blob(c, add(c0, nF, wf - 0.3), 1.15, 0.95, Math.atan2(ax[1], ax[0]), bl.mid); blob(c, add(add(c0, nF, wf - 0.3), [0.2, -0.25]), 0.6, 0.45, 0, bl.hi); }
+      else if (o === 'gi' || o === 'pants' || o === 'tank') {
         // the knot and its two tails, hanging in front
         const kn = add(c0, nF, wf - 0.3), t1 = add(add(kn, ax, -5.2), nF, 1.0), t2 = add(add(kn, ax, -4.4), nF, -0.5);
         line(c, [kn, add(add(kn, ax, -2.5), nF, 0.8), t1], bl.sh, 1.25); line(c, [kn, add(add(kn, ax, -2.2), nF, 0.1), t2], bl.mid, 1.1);
@@ -375,14 +376,32 @@
       }
     }
 
+    // the belt knot (pose space): the loose tails hang from here
+    knotAt(s) {
+      const hip = s.hip, sh = s.sh, ds = this.b.wT / 8, o = this.o, B = this.belly, F = s.f > 0 ? 1 : -1;
+      const ax = unit(hip, sh), nF = [-ax[1] * F, ax[0] * F], v = o === 'gi' ? 0.13 : 0.06, wf = (3.45 + B * 1.1) * ds + (o === 'gi' ? 0.75 : 0.35);
+      return add(lerp(hip, sh, v), nF, wf - 0.3);
+    }
+    // a point given in the head's own units (x forward, y down, radius 1) in pose space
+    headPt(s, pose, hx, hy) {
+      const b = this.b, r = b.hr * 0.88, ha = (s.ha !== undefined ? s.ha : s.t + (pose.h || 0) * 0.6), F = s.f > 0 ? 1 : -1;
+      const ntop = add(s.sh, [sin(ha) * (b.nk + 0.8) * F, -cos(ha) * (b.nk + 0.8)]);
+      const x = 0.25 * r + r * hx, y = -0.85 * r + r * hy, ca = cos(ha), sa = sin(ha);
+      return [ntop[0] + F * (x * ca - y * sa), ntop[1] + x * sa + y * ca];
+    }
+
     /* head: a face in profile, ear, hair, facial hair */
     head(c, s, pose) {
-      const b = this.b, ap = this.ap, r = b.hr * 0.88, ha = s.t + (pose.h || 0) * 0.6, F = this.fs;
+      const b = this.b, ap = this.ap, r = b.hr * 0.88, ha = (s.ha !== undefined ? s.ha : s.t + (pose.h || 0) * 0.6), F = this.fs;
       const ntop = add(s.sh, [sin(ha) * (b.nk + 0.8) * F, -cos(ha) * (b.nk + 0.8)]);
       c.save(); c.translate(ntop[0], ntop[1]); if (F < 0) c.scale(-1, 1); c.rotate(ha * R);
       c.translate(0.25 * r, -0.85 * r); c.scale(r, r);
       const sk = this.skin, hr = this.hair;
-      if (ap.hair === 'long' || ap.hair === 'locs' || ap.hair === 'pony') this.hairBack(c, ap.hair, hr);
+      if ((ap.hair === 'long' || ap.hair === 'locs' || ap.hair === 'pony') && !this.soft) this.hairBack(c, ap.hair, hr);
+      else if (ap.hair === 'long' || ap.hair === 'locs') { // the roots of the loose hair, close to the head (the rest hangs from the physics layer)
+        const grad = c.createLinearGradient(-0.4, -0.9, -1.0, 0.6); grad.addColorStop(0, hr.hi); grad.addColorStop(0.3, hr.base); grad.addColorStop(1, hr.deep);
+        c.beginPath(); smoothPath(c, [[-0.5, -0.98], [-1.08, -0.5], [-1.24, 0.25], [-1.0, 0.62], [-0.62, 0.4], [-0.36, -0.2], [-0.2, -0.6]]); c.fillStyle = grad; c.fill();
+      }
       const face = [[-1.0, -0.12], [-0.78, -0.8], [-0.1, -1.1], [0.55, -0.96], [0.88, -0.6], [0.99, -0.3], [0.92, -0.14], [1.0, 0.0], [1.14, 0.18], [1.29, 0.32], [1.08, 0.38], [1.1, 0.5], [0.99, 0.58], [1.06, 0.66], [0.96, 0.8], [1.03, 0.97], [0.75, 1.14], [0.18, 1.0], [-0.28, 0.72], [-0.82, 0.46]];
       const g = c.createRadialGradient(0.5, -0.5, 0.05, 0.15, 0.1, 1.55);
       g.addColorStop(0, sk.hi); g.addColorStop(0.38, sk.base); g.addColorStop(0.66, sk.term); g.addColorStop(0.86, sk.sh); g.addColorStop(1, sk.deep);
@@ -497,7 +516,7 @@
       this.ap = app; this.classic = false; this.paint = true;
       this.k = Math.max(3, Math.min(6, Math.round((opts.k || 3.5) * 2) / 2));
       this.b = SP.BUILDS[app.build] || SP.BUILDS.normal;
-      this.painter = new Painter(app, opts.light);
+      this.painter = new Painter(app, opts.light); this.painter.soft = !!opts.soft; this.soft = !!opts.soft;
       this.slot = Math.round(FW * this.k); this.cols = 4;
       this.map = new Map(); this.atlases = []; this.n = 0; this.clock = 0;
       // ~40 MB of painted frames per fighter at any sharpness: pages of 4x4 frames, as many pages as fit
